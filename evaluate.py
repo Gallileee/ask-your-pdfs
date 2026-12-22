@@ -174,7 +174,8 @@ def main(argv: list[str] | None = None) -> int:
 
     answers = {q["question"]: q["answers"] for q in questions}
     czech = [page_rank(search(q["question"], args.k, mode), answers[q["translates"]]) for q in data["czech"]]
-    english = [page_rank(search(q["translates"], args.k, mode), answers[q["translates"]]) for q in data["czech"]]
+    rank_of = dict(zip(answers, ranks[mode]))
+    english = [rank_of[q["translates"]] for q in data["czech"]]
     report.append(
         f"Asked in Czech, {sum(r is not None for r in czech)}/{len(czech)} questions find the page in the top {args.k}; "
         f"the same questions in English {sum(r is not None for r in english)}/{len(english)} ({mode} search)."

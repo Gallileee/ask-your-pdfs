@@ -203,7 +203,7 @@ The questions were written from the PDFs and committed before the first search w
 | `hybrid` | 0.81 | 0.65 | 0.72 |
 | `rerank` | 0.86 | 0.78 | 0.81 |
 
-That is about two questions below the measured result: enough for rounding differences between processors, not for a real drop. The build also fails if the similarity threshold refuses any answerable question. Package versions ([`constraints.txt`](constraints.txt)) and both model versions ([`rag/config.py`](rag/config.py)) are fixed, so a result only changes when this repo does.
+That is about two questions below the measured result: enough for rounding differences between processors, not for a real drop. The build also fails if the similarity threshold refuses any answerable question. Package versions ([`constraints.txt`](constraints.txt)) and both model versions ([`rag/config.py`](rag/config.py)) are fixed, so a result only changes when this repo does. The rank of every question was the same on a Windows laptop and on the Linux runner. The job takes about five minutes, half of it the reranker (1.5 s per question there); it uses the CPU-only torch (210 MB) and caches packages and models.
 
 Broken on purpose, the gate reacts as it should: keyword search that finds nothing gives hybrid 46/58 and fails, a reranker with constant scores gives 20/58 and fails.
 
