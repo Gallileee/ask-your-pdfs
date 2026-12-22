@@ -6,3 +6,6 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 140
 target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

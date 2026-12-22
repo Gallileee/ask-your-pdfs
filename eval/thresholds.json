@@ -1,9 +1,10 @@
 {
+  "about": "Minimum scores for evaluate.py on questions.json. About two questions (hit@k, passage@k) or 0.03 (mrr) below the scores measured on 2026-12-22, so that rounding on another CPU doesn't fail the build and a real drop does. Raise them when the search gets better.",
   "k": 5,
   "modes": {
-    "vector": {"hit@k": 0, "mrr": 0, "passage@k": 0},
-    "hybrid": {"hit@k": 0, "mrr": 0, "passage@k": 0},
-    "rerank": {"hit@k": 0, "mrr": 0, "passage@k": 0}
+    "vector": {"hit@k": 0.75, "mrr": 0.62, "passage@k": 0.60},
+    "hybrid": {"hit@k": 0.81, "mrr": 0.65, "passage@k": 0.72},
+    "rerank": {"hit@k": 0.86, "mrr": 0.78, "passage@k": 0.81}
   },
-  "similarity_threshold": {"max_answerable_refused": 0, "min_off_topic_refused": 0}
+  "similarity_threshold": {"max_answerable_refused": 0, "min_off_topic_refused": 1}
 }

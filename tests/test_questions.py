@@ -6,7 +6,7 @@ quote the words that answer the question, and the quote has to be on that page.
 
 import json
 from collections import Counter
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -18,7 +18,7 @@ DATA = json.loads((ROOT / "eval" / "questions.json").read_text(encoding="utf-8")
 ANSWERS = [(item["question"], a["file"], a["page"], a["evidence"]) for item in DATA["answerable"] for a in item["answers"]]
 
 
-@lru_cache(maxsize=None)
+@cache
 def chunks(file: str):
     return chunk_pdf(ROOT / "pdfs" / file)
 
