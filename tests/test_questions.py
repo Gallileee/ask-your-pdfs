@@ -15,7 +15,10 @@ from rag.ingest import chunk_pdf
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = json.loads((ROOT / "eval" / "questions.json").read_text(encoding="utf-8"))
-ANSWERS = [(item["question"], a["file"], a["page"], a["evidence"]) for item in DATA["answerable"] for a in item["answers"]]
+# The questions the refusal limit is chosen on; DATA is only for the final check.
+CALIBRATION = json.loads((ROOT / "eval" / "calibration.json").read_text(encoding="utf-8"))
+ANSWERABLE = DATA["answerable"] + CALIBRATION["answerable"] + CALIBRATION["czech_answerable"]
+ANSWERS = [(item["question"], a["file"], a["page"], a["evidence"]) for item in ANSWERABLE for a in item["answers"]]
 
 
 @cache
@@ -31,14 +34,15 @@ def test_evidence_is_in_one_chunk_of_the_expected_page(question, file, page, evi
 
 @pytest.mark.parametrize("question, file, page, evidence", ANSWERS)
 def test_no_other_page_with_the_same_evidence_is_missing(question, file, page, evidence):
-    listed = {a["page"] for item in DATA["answerable"] if item["question"] == question for a in item["answers"]}
+    listed = {a["page"] for item in ANSWERABLE if item["question"] == question for a in item["answers"]}
     found = {c.page for c in chunks(file) if evidence.lower() in c.text.lower()}
     assert found <= listed
 
 
 def test_every_question_is_asked_once():
-    questions = [i["question"] for i in DATA["answerable"] + DATA["czech"]]
-    questions += [q for group in DATA["unanswerable"].values() for q in group]
+    # Across both sets: a question in both would make the final check easier than it looks.
+    questions = [i["question"] for i in ANSWERABLE + DATA["czech"]]
+    questions += [q for data in (DATA, CALIBRATION) for group in data["unanswerable"].values() for q in group]
     assert [q for q, n in Counter(questions).items() if n > 1] == []
 
 
