@@ -39,6 +39,10 @@ only reads English. English questions with an answer scored -2.05 or more, but C
   paragraph before anything is measured on them. Whatever comes out is reported, and nothing is changed
   afterwards.
 
+**Second result.** The limit is -2.32. On the confirmation questions it refused 0 of 24 answerable ones,
+0 of 4 in Czech, 8 of 8 off topic and 4 of 10 near the topic; on the final check 0 of 58, 2 of 8 (by
+`MIN_SIMILARITY`, as before), 6 of 6 and 3 of 8.
+
 ## 2. Documents in the web UI
 
 Acceptance: add, list and remove PDFs without the command line, with progress. Refused with a clear

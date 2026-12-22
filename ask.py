@@ -19,7 +19,8 @@ def answer_one(question: str, k: int, show_context: bool) -> None:
     if show_context:
         print("Retrieved excerpts:")
         for h in result.hits:
-            print(f"  {h.similarity:.2f}  {h.citation}  {h.text[:100]}...")
+            relevance = "" if h.relevance is None else f"  relevance {h.relevance:.1f}"
+            print(f"  similarity {h.similarity:.2f}{relevance}  {h.citation}  {h.text[:100]}...")
         print()
 
 

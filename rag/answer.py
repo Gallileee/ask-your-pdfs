@@ -44,11 +44,31 @@ def build_prompt(question: str, hits: list[Hit]) -> str:
     return f"Context:\n\n{context}\n\nQuestion: {question}"
 
 
+# Words that make a question recognisably English; none of them is a common word in Czech, German,
+# French, Spanish or Dutch. A missing word is harmless: the question gets the milder limit.
+ENGLISH_WORDS = set("what which who whose when where why how the are does did".split())
+
+
+def looks_english(question: str) -> bool:
+    letters = [c for c in question if c.isalpha()]
+    return all(c.isascii() for c in letters) and not ENGLISH_WORDS.isdisjoint(re.findall(r"[a-z]+", question.lower()))
+
+
+def is_covered(question: str, hits: list[Hit]) -> bool:
+    """Could the documents contain the answer? If not, the LLM isn't asked."""
+    if not hits:
+        return False
+    # The reranker's score is the better sign: it has read the question and the excerpt together.
+    # But it only reads English, and scores a good excerpt for a Czech question like nonsense.
+    if config.MIN_RERANK_SCORE is not None and looks_english(question) and all(h.relevance is not None for h in hits):
+        return max(h.relevance for h in hits) >= config.MIN_RERANK_SCORE
+    # Hybrid ranking isn't sorted by similarity, so take the best excerpt, not the first.
+    return max(h.similarity for h in hits) >= config.MIN_SIMILARITY
+
+
 def ask(question: str, k: int = config.TOP_K) -> Answer:
     hits = search(question, k)
-    # Nothing even remotely similar: don't let the LLM guess.
-    # (Hybrid ranking isn't sorted by similarity, so look at the best one, not the first.)
-    if not hits or max(h.similarity for h in hits) < config.MIN_SIMILARITY:
+    if not is_covered(question, hits):  # don't let the LLM guess
         return Answer(config.NOT_FOUND, hits, used_llm=False)
 
     text = complete(SYSTEM_PROMPT, build_prompt(question, hits))

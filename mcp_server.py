@@ -36,6 +36,7 @@ class Excerpt(TypedDict):
     source: str
     page: int
     similarity: float
+    relevance: float | None
     text: str
 
 
@@ -54,7 +55,12 @@ class GroundedAnswer(TypedDict):
 
 def _excerpt(hit) -> Excerpt:
     return Excerpt(
-        citation=hit.citation, source=hit.source, page=hit.page, similarity=round(hit.similarity, 3), text=hit.text
+        citation=hit.citation,
+        source=hit.source,
+        page=hit.page,
+        similarity=round(hit.similarity, 3),
+        relevance=None if hit.relevance is None else round(hit.relevance, 2),
+        text=hit.text,
     )
 
 
@@ -74,7 +80,9 @@ def list_documents() -> list[Document]:
 def search_documents(query: str, k: int = config.TOP_K) -> list[Excerpt]:
     """Find the k excerpts most relevant to `query` (hybrid keyword + semantic search,
     re-ranked). Each excerpt has a citation like [file.pdf, p. 3] to quote in answers.
-    Similarity below ~0.5 means the documents probably don't cover the topic."""
+    `relevance` is the re-ranker's score, about -11 to 11. If the best one is below
+    about -2.3 for a question in English, the documents probably don't cover the topic. For other
+    languages it means nothing: go by the text, and by a similarity below 0.5."""
     from rag.store import search
 
     return [_excerpt(h) for h in search(query, max(1, min(k, 20)))]

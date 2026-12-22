@@ -22,6 +22,7 @@ class Hit:
     source: str
     page: int
     similarity: float  # cosine similarity to the question, 1.0 = identical
+    relevance: float | None = None  # the reranker's score (about -11 to 11); None in the other search modes
 
     @property
     def citation(self) -> str:
@@ -140,8 +141,9 @@ def search(question: str, k: int = config.TOP_K, mode: str | None = None) -> lis
     if mode == "rerank":
         candidates = _hits(list(dict.fromkeys(vector_ids + keyword_ids)), query_vec)
         scores = _reranker().predict([(question, h.text) for h in candidates])
-        ranked = sorted(zip(scores, range(len(candidates))), reverse=True)
-        return [candidates[i] for _, i in ranked[:k]]
+        for hit, relevance in zip(candidates, scores):
+            hit.relevance = float(relevance)
+        return sorted(candidates, key=lambda h: h.relevance, reverse=True)[:k]
 
     # Reciprocal rank fusion: a chunk ranked high by either method rises to the top;
     # 60 is the usual damping constant, so no single rank dominates.

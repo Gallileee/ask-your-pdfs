@@ -68,7 +68,7 @@ def run(tmp_path, monkeypatch):
         thresholds = {
             "k": 5,
             "modes": modes or {m: NEEDS_ALL for m in evaluate.MODES},
-            "similarity_threshold": {"max_answerable_refused": 0, "min_off_topic_refused": 1},
+            "refused": {m: {"answerable": {"max": 0}, "off_topic": {"min": 1}} for m in evaluate.MODES},
         }
         (tmp_path / "thresholds.json").write_text(json.dumps(thresholds), encoding="utf-8")
         monkeypatch.setattr(evaluate, "QUESTIONS", tmp_path / "questions.json")
@@ -100,7 +100,13 @@ def test_one_broken_mode_fails_the_build(run, capsys, mode):
 
 def test_refusing_an_answerable_question_fails_the_build(run, capsys):
     assert run(similarity=0.4) == 1
-    assert "refuses 2 answerable" in capsys.readouterr().out
+    assert "rerank: refuses 2 answerable questions, at most 0 allowed" in capsys.readouterr().out
+
+
+def test_refusing_too_little_fails_the_build(run, capsys, monkeypatch):
+    monkeypatch.setitem(SIMILARITY, "u1", 0.7)
+    assert run() == 1
+    assert "rerank: refuses 0 off_topic questions, needs at least 1" in capsys.readouterr().out
 
 
 def test_a_mode_without_thresholds_is_an_error(run):

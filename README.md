@@ -66,7 +66,7 @@ python ask.py "What are the four functions of the AI RMF Core?"
 The four functions of the AI RMF Core are GOVERN, MAP, MEASURE, and MANAGE [nist-ai-rmf.pdf, p. 25].
 ```
 
-CLI, interactive mode: `python ask.py`. Add `--show-context` to see the retrieved chunks and their similarity scores, `-k 8` to retrieve more chunks.
+CLI, interactive mode: `python ask.py`. Add `--show-context` to see the retrieved chunks and their scores, `-k 8` to retrieve more chunks.
 
 Web UI:
 
@@ -93,8 +93,8 @@ Questions that are **not** answered by the corpus:
 
 | Question | Expected answer | Handled by |
 | --- | --- | --- |
-| What is the capital of Australia? | I don't know based on the provided documents. | similarity threshold (no LLM call) |
-| Who won the 2022 FIFA World Cup? | I don't know based on the provided documents. | LLM instructions |
+| What is the capital of Australia? | I don't know based on the provided documents. | reranker's score (no LLM call) |
+| Who won the 2022 FIFA World Cup? | I don't know based on the provided documents. | reranker's score (no LLM call) |
 | How many GPUs were used to train GPT-4? | I don't know based on the provided documents. | LLM instructions (Self-RAG mentions GPT-4, but not this) |
 
 ## How it works
@@ -113,7 +113,7 @@ Questions that are **not** answered by the corpus:
 
 **Generation** ([rag/answer.py](rag/answer.py))
 - Each chunk goes into the prompt with a header like `### Excerpt 2 [self-rag.pdf, p. 1]`. The system prompt tells the model to use only those excerpts, end every factual sentence with a citation copied from a header, and reply with the exact "I don't know..." sentence when the excerpts don't contain the answer.
-- "I don't know" has two layers: if even the most similar chunk has similarity below `MIN_SIMILARITY` (0.5), the LLM isn't called at all; otherwise the LLM decides based on the prompt rules.
+- "I don't know" has two layers. If even the best excerpt isn't good enough, the LLM isn't called at all: for a question in English the reranker's score has to reach `MIN_RERANK_SCORE` (-2.32), for other questions, and without the reranker, the similarity has to reach `MIN_SIMILARITY` (0.5). [How the limit was chosen](#questions-without-an-answer-in-the-pdfs). Otherwise the LLM decides based on the prompt rules.
 - Citations in the answer are checked against the retrieved chunks; a citation that wasn't retrieved (hallucinated) is shown as a warning.
 
 ## Use it from an AI agent (MCP)
@@ -123,7 +123,7 @@ Questions that are **not** answered by the corpus:
 | Tool | What it returns |
 | --- | --- |
 | `list_documents` | indexed files and their chunk counts |
-| `search_documents(query, k)` | the most relevant excerpts with `[file, p. N]` citations and similarity scores. No API key needed: the agent reads the excerpts and answers itself. |
+| `search_documents(query, k)` | the most relevant excerpts with `[file, p. N]` citations, similarity and the reranker's score. No API key needed: the agent reads the excerpts and answers itself. |
 | `ask_documents(question, k)` | a grounded answer with citations, the citation check and the excerpts it was based on, or "I don't know" |
 
 All three are marked read-only. Register the server with **Claude Code**:
@@ -154,6 +154,7 @@ Run `python ingest.py` first, and restart the server after re-ingesting.
 ```bash
 python evaluate.py                 # compare all search modes, exit 1 if one is below the thresholds
 python evaluate.py --mode vector   # one search mode
+python evaluate.py --calibrate     # how the limit for refusing a question was chosen
 python evaluate.py --llm           # also generate answers and check them (uses your API key)
 ```
 
@@ -175,23 +176,35 @@ What the numbers say, including where a step doesn't help:
 - The full pipeline loses four questions that vector search answers, for example "What GPUs were used to train Self-RAG?". Six of the 58 are not found at all.
 - The instruction that bge expects in front of a question hardly matters here: without it, vector search still has 46/58 and MRR 0.65.
 
-**Questions without an answer in the PDFs.** Retrieval always returns something, so all it can tell is how similar the best excerpt is. Below `MIN_SIMILARITY` (0.5) the app refuses without asking the LLM:
-
-| Questions | Refused by the threshold | Best similarity, min to max |
-| --- | --- | --- |
-| 58 answerable | 0 | 0.63 to 0.91 |
-| 6 off topic ("Who wrote Hamlet?") | 2 | 0.48 to 0.61 |
-| 8 near the topic ("How many GPUs were used to train GPT-4?") | 0 | 0.54 to 0.76 |
-
-So the threshold never refuses a question it shouldn't, but it is a weak filter: most questions without an answer still depend on the LLM saying "I don't know".
-
 **Other languages.** The embedding model is English. Of eight questions asked in Czech, three find the right page; asked in English, seven of the same eight do.
+
+### Questions without an answer in the PDFs
+
+Search always returns something, so the app has to decide whether the best excerpt is good enough to ask the LLM at all. Two mistakes are possible. Refusing a question the documents do answer is the worse one, because nothing can repair it. A question let through by mistake costs one LLM call, and the LLM can still say "I don't know".
+
+The final check, on the 58 + 14 + 8 questions of `questions.json`:
+
+| Questions | Refused by similarity (before) | Refused now |
+| --- | --- | --- |
+| 58 answerable | 0 | **0** |
+| 6 off topic ("Who wrote Hamlet?") | 2 | **6** |
+| 8 near the topic ("How many GPUs were used to train GPT-4?") | 0 | **3** |
+| 8 answerable, in Czech | 2 | 2 |
+
+The limit was chosen on other questions than it was checked on, and all of them were committed before anything was measured on them:
+
+1. [`calibration.json`](eval/calibration.json) has 80 questions for choosing the limit. The rule was fixed in advance: refusing an answerable question costs 10, letting one without an answer through costs 1, and the limit with the lowest cost wins.
+2. **That failed at first.** One limit for all questions came out at -10.04, and in the final check it refused 2 of 14, no better than the similarity. The reranker only reads English: it scores a good excerpt for a Czech question down to -11, like nonsense.
+3. So the limit now applies only to questions recognised as English, and the same rule gives -2.32. Other questions keep the similarity limit, which is why nothing changed for Czech.
+4. The final check had been seen once by then, so the new limit got 48 fresh questions, [`confirmation.json`](eval/confirmation.json). It refused 0 of 24 answerable ones, 8 of 8 off topic and 4 of 10 near the topic.
+
+What this doesn't solve: questions near the topic still mostly depend on the LLM (7 of 18 refused in the two checks). And the margin is thin. The lowest answerable question of the final check scored -2.18, so with other documents a question will now and then be refused wrongly; lower `MIN_RERANK_SCORE` if that happens. The whole story is in [the plan](docs/plans/2026-12-22-refuse-and-upload.md).
 
 ### How the questions were checked
 
-Every expected page in `questions.json` comes with a quote that answers the question. [`tests/test_questions.py`](tests/test_questions.py) looks each quote up in the text of the PDF, and fails if it isn't on that page or if another page has the same quote and isn't listed. Doing this corrected two mistakes in this README: a page that doesn't contain the answer, and a correct page listed as wrong.
+Every expected page in the three question files comes with a quote that answers the question. [`tests/test_questions.py`](tests/test_questions.py) looks each quote up in the text of the PDF, and fails if it isn't on that page or if another page has the same quote and isn't listed. Doing this corrected two mistakes in this README: a page that doesn't contain the answer, and a correct page listed as wrong.
 
-The questions were written from the PDFs and committed before the first search was run on them, and none was changed or dropped afterwards. They were written by the same author as the thresholds and cover four documents, so they show whether a change makes *this* search better or worse. They are not a general benchmark, and one question is 1.7 percentage points.
+The questions of `questions.json` were written from the PDFs and committed before the first search was run on them, and none was changed or dropped afterwards. They were written by the same author as the thresholds and cover four documents, so they show whether a change makes *this* search better or worse. They are not a general benchmark, and one question is 1.7 percentage points.
 
 ### The quality gate
 
@@ -203,7 +216,7 @@ The questions were written from the PDFs and committed before the first search w
 | `hybrid` | 0.81 | 0.65 | 0.72 |
 | `rerank` | 0.86 | 0.78 | 0.81 |
 
-That is about two questions below the measured result: enough for rounding differences between processors, not for a real drop. The build also fails if the similarity threshold refuses any answerable question. Package versions ([`constraints.txt`](constraints.txt)) and both model versions ([`rag/config.py`](rag/config.py)) are fixed, so a result only changes when this repo does. The rank of every question was the same on a Windows laptop and on the Linux runner. The job takes about five minutes, half of it the reranker (1.5 s per question there); it uses the CPU-only torch (210 MB) and caches packages and models.
+That is about two questions below the measured result: enough for rounding differences between processors, not for a real drop. The build also fails if any answerable question is refused without asking the LLM, more than 2 of the 8 Czech ones, fewer than 5 of the 6 off topic, or fewer than 2 of the 8 near the topic. Package versions ([`constraints.txt`](constraints.txt)) and both model versions ([`rag/config.py`](rag/config.py)) are fixed, so a result only changes when this repo does. The rank of every question was the same on a Windows laptop and on the Linux runner. The job takes about five minutes, half of it the reranker (1.5 s per question there); it uses the CPU-only torch (210 MB) and caches packages and models.
 
 Broken on purpose, the gate reacts as it should: keyword search that finds nothing gives hybrid 46/58 and fails, a reranker with constant scores gives 20/58 and fails.
 
@@ -230,9 +243,10 @@ app.py             web UI:            streamlit run app.py
 mcp_server.py      MCP server:        python mcp_server.py (started by the AI client)
 evaluate.py        quality check:     python evaluate.py [--mode vector|hybrid|rerank] [--llm]
 eval/questions.json  evaluation questions with expected pages and quotes
+eval/calibration.json, eval/confirmation.json  questions for choosing and confirming the refusal limit
 eval/thresholds.json minimum scores for CI
 tests/             unit tests + an MCP client test:   pytest
-rag/config.py      settings (paths, models, chunk size, top-k, search mode, threshold)
+rag/config.py      settings (paths, models, chunk size, top-k, search mode, refusal limits)
 rag/ingest.py      PDF -> chunks -> Chroma
 rag/store.py       embeddings, Chroma, BM25, hybrid search, reranking
 rag/answer.py      prompt, LLM call, citations
@@ -256,9 +270,9 @@ All are freely redistributable:
 - Scanned PDFs (images without a text layer) are skipped; they would need OCR. Empty, damaged and password-protected files are skipped too, with a message.
 - Questions work best in English; the embedding model and the keyword search are made for it.
 - Tables and figures come out of pypdf as flat text, so numbers inside charts are retrieved less reliably.
-- The similarity threshold is tuned for bge-small; with another embedding model, check the scores with `--show-context` and adjust `MIN_SIMILARITY`.
+- The limits for refusing a question belong to the default models and were measured on the four sample PDFs. With other models or very different documents, check the scores with `--show-context` and adjust `MIN_RERANK_SCORE` and `MIN_SIMILARITY`.
 
 ## Next steps
 
-- Decide "not in the documents" by the reranker's score instead of the similarity: on this set it scores every off-topic question below every answerable one.
+- A multilingual reranker, so that questions in other languages can be refused by its score too.
 - A multilingual embedding model, measured on the Czech questions.
