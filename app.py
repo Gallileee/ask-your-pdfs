@@ -1,38 +1,146 @@
-"""Minimal web UI.
+"""Web UI: ask questions, add and remove documents.
 
     streamlit run app.py
 """
+
+import re
 
 import streamlit as st
 
 from rag import config
 from rag.answer import ask
+from rag.library import Document, Rejected, add_pdf, list_documents, remove_pdf
 from rag.llm import pick_provider
 
-st.set_page_config(page_title="Ask Your PDFs", page_icon="📄")
-st.title("📄 Ask Your PDFs")
 
-pdfs = sorted(p.name for p in config.PDF_DIR.glob("*.pdf"))
-provider, model = pick_provider()
-st.caption(f"{len(pdfs)} PDFs indexed · LLM: {provider} / {model} · embeddings: {config.EMBED_MODEL}")
+def plain(text: str) -> str:
+    """File names and messages may contain characters that Markdown would format."""
+    return re.sub(r"([\\`*_{}\[\]()#+\-.!|<>~$:])", r"\\\1", text)
 
-with st.sidebar:
-    k = st.slider("Chunks to retrieve (top-k)", 1, 15, config.TOP_K)
-    st.markdown("**Documents**\n" + "\n".join(f"- {name}" for name in pdfs))
 
-with st.form("ask"):
-    question = st.text_input("Question", placeholder="What are the four functions of the AI RMF Core?")
-    submitted = st.form_submit_button("Ask")
+def count(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
 
-if submitted and question.strip():
-    with st.spinner("Searching and answering..."):
-        result = ask(question.strip(), k)
 
-    st.markdown(result.text)
+def megabytes(size: int) -> str:
+    return f"{size / 1024:.0f} KB" if size < 100 * 1024 else f"{size / 1024 / 1024:.1f} MB"
+
+
+# ---------- asking ----------
+
+
+def ask_tab(documents: list[Document]) -> None:
+    indexed = any(d.chunks for d in documents)
+    if not indexed:
+        st.info("There is nothing to search yet. Add a PDF in the Documents tab.")
+    with st.form("ask"):
+        question = st.text_input("Question", placeholder="What are the four functions of the AI RMF Core?")
+        k = st.slider("Excerpts to retrieve", 1, 15, min(max(config.TOP_K, 1), 15))
+        submitted = st.form_submit_button("Ask", type="primary", disabled=not indexed)
+    if not submitted or not question.strip():
+        return
+
+    try:
+        with st.spinner("Searching and answering..."):
+            result = ask(question.strip(), k)
+    except SystemExit as e:  # how the command line reports a missing API key or an empty index
+        st.error(plain(str(e)))
+        return
+    # An uploaded PDF can talk the model into writing an image whose address leaks the conversation,
+    # and the browser would load it without a click. Answers have no images, so show them as text.
+    st.markdown(result.text.replace("![", "!\\["))
+    if not result.used_llm:
+        st.caption("No excerpt is close enough to the question, so the language model wasn't asked.")
     if result.unsupported_citations:
-        st.warning("Citations not among the retrieved excerpts: " + ", ".join(result.unsupported_citations))
-
+        st.warning("Citations not among the retrieved excerpts: " + plain(", ".join(result.unsupported_citations)))
     with st.expander(f"Retrieved excerpts ({len(result.hits)})"):
         for h in result.hits:
-            st.markdown(f"**{h.citation}** · similarity {h.similarity:.2f}")
+            relevance = "" if h.relevance is None else f", relevance {h.relevance:.1f}"
+            st.markdown(f"**{plain(h.citation)}** similarity {h.similarity:.2f}{relevance}")
             st.text(h.text)
+
+
+# ---------- documents ----------
+
+
+def upload(files: list) -> list[tuple[bool, str]]:
+    """Add the files one by one. One that can't be added doesn't stop the others."""
+    results = []
+    bar = st.progress(0.0)
+    st.caption("Stay on this page until it is done. Anything you click stops it, and only finished files are kept.")
+    for i, file in enumerate(files):
+
+        def progress(share: float, text: str, i: int = i, name: str = file.name) -> None:
+            bar.progress((i + share) / len(files), text=f"{plain(name)}: {text}")
+
+        try:
+            added = add_pdf(file.name, file.getvalue(), progress)
+            results.append((True, f"{plain(added.name)} added: {count(added.pages, 'page')}, {count(added.chunks, 'excerpt')}"))
+        except Rejected as e:
+            results.append((False, f"{plain(file.name)} was not added: {plain(str(e))}"))
+        except Exception as e:  # a full disk, a model that can't be downloaded, ...
+            results.append((False, f"{plain(file.name)} was not added, something went wrong: {plain(str(e)[:300])}"))
+    bar.empty()
+    return results
+
+
+def remove(name: str) -> None:
+    try:
+        remove_pdf(name)
+        st.session_state.messages = [(True, f"{plain(name)} removed")]
+    except Rejected as e:
+        st.session_state.messages = [(False, f"{plain(name)} was not removed: {plain(str(e))}")]
+    except Exception as e:
+        st.session_state.messages = [(False, f"{plain(name)} was not removed, something went wrong: {plain(str(e)[:300])}")]
+
+
+def documents_tab(documents: list[Document]) -> None:
+    with st.form("upload", clear_on_submit=True, border=False):
+        files = st.file_uploader(
+            f"Add PDFs, up to {config.MAX_UPLOAD_MB} MB and {config.MAX_UPLOAD_PAGES} pages each", type="pdf", accept_multiple_files=True
+        )
+        submitted = st.form_submit_button("Add to the index", type="primary")
+    if submitted and files:
+        st.session_state.messages = upload(files)
+        st.rerun()  # so that the list and the Ask tab see the new documents
+    elif submitted:
+        st.session_state.messages = [(False, "Choose a PDF first.")]
+
+    for ok, message in st.session_state.pop("messages", []):
+        (st.success if ok else st.error)(message)
+
+    st.subheader(count(len(documents), "document"))
+    for d in documents:
+        with st.container(border=True, horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+            details = f"{count(d.pages, 'page')}, {count(d.chunks, 'excerpt')}"
+            if not d.chunks:
+                details = "not in the index yet, remove it and add it here"
+            size = "the file is gone" if d.size is None else megabytes(d.size)
+            st.markdown(f"**{plain(d.name)}**  \n{details}, {size}")
+            with st.popover("Remove"):
+                st.markdown(f"Delete {plain(d.name)} from the index and from the folder? This can't be undone.")
+                st.button("Delete the file", key=f"remove {d.name}", type="primary", on_click=remove, args=[d.name])
+
+    st.caption(
+        f"The files are kept in {plain(str(config.PDF_DIR))} and their text in {plain(str(config.DB_DIR))}, "
+        "on the computer that runs this app. Everyone who can open this page can ask about them and remove them. "
+        "To answer a question, the excerpts found for it are sent to the language model's provider."
+    )
+
+
+# ---------- page ----------
+
+st.set_page_config(page_title="Ask Your PDFs", page_icon="📄")
+st.title("Ask Your PDFs")
+all_documents = list_documents()
+try:
+    model = "Answers by {} ({})".format(*pick_provider())
+except SystemExit as e:
+    model = f"{e} Until then you can manage documents, but not get answers."
+st.caption(plain(model))
+
+tabs = st.tabs(["Ask", "Documents"])
+with tabs[0]:
+    ask_tab(all_documents)
+with tabs[1]:
+    documents_tab(all_documents)

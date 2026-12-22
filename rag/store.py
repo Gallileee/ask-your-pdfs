@@ -7,11 +7,15 @@ the candidates of both re-ordered by a cross-encoder ("rerank", the default).
 
 import math
 import re
+import threading
+import uuid
 from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
 
 import chromadb
+from chromadb.api.shared_system_client import SharedSystemClient
+from filelock import FileLock
 
 from . import config
 
@@ -42,9 +46,21 @@ def embed(texts: list[str]) -> list[list[float]]:
     return _model().encode(texts, normalize_embeddings=True, batch_size=32).tolist()
 
 
-@lru_cache(maxsize=1)
+_PROCESS = uuid.uuid4().hex  # marks the changes made by this process
+_open_lock = threading.Lock()
+_opened: tuple | None = None  # the client, and the version of the index when it was opened
+
+
 def _client():
-    return chromadb.PersistentClient(path=str(config.DB_DIR))
+    """Chroma keeps parts of the index in memory and doesn't notice when another process changes
+    it: searches then fail or miss documents. So the index is opened again after such a change."""
+    global _opened
+    version = _version()
+    with _open_lock:
+        if _opened is None or not (version == _opened[1] or version.startswith(_PROCESS)):
+            SharedSystemClient.clear_system_cache()  # searches still running keep the old one
+            _opened = chromadb.PersistentClient(path=str(config.DB_DIR)), version
+        return _opened[0]
 
 
 def get_collection():
@@ -56,6 +72,37 @@ def reset_collection() -> None:
         _client().delete_collection(config.COLLECTION)
     except Exception:  # collection doesn't exist yet
         pass
+
+
+def add_chunks(chunks: list, embeddings: list[list[float]]) -> None:
+    batch = 2000  # Chroma refuses more than about 5000 at once
+    for i in range(0, len(chunks), batch):
+        part = chunks[i : i + batch]
+        get_collection().add(
+            ids=[c.id for c in part],
+            documents=[c.text for c in part],
+            embeddings=embeddings[i : i + batch],
+            metadatas=[{"source": c.source, "page": c.page} for c in part],
+        )
+
+
+def index_lock(timeout: float = -1) -> FileLock:
+    """Held while the index changes, so that two uploads, or an upload and ingest.py, take turns.
+    The system releases it when a process dies. Raises filelock.Timeout after `timeout` seconds."""
+    config.DB_DIR.mkdir(parents=True, exist_ok=True)
+    return FileLock(config.DB_DIR / "index.lock", timeout=timeout)
+
+
+def mark_changed() -> None:
+    """Tell every process that uses the index (web UI, MCP server) that what it has in memory is out of date."""
+    (config.DB_DIR / "version").write_text(f"{_PROCESS} {uuid.uuid4().hex}", encoding="ascii")
+
+
+def _version() -> str:
+    try:
+        return (config.DB_DIR / "version").read_text(encoding="ascii")
+    except OSError:  # an index made before this file existed
+        return ""
 
 
 # ---------- keyword search (BM25) ----------
@@ -92,15 +139,15 @@ class BM25:
 
 
 @lru_cache(maxsize=1)
-def _keyword_index() -> tuple[list[str], BM25]:
-    # Built once per process from the chunks already in Chroma (a few hundred ms for
-    # thousands of chunks). Restart long-running processes after re-ingesting.
+def _keyword_index(version: str) -> tuple[list[str], BM25]:
+    # Built from the chunks already in Chroma (a few hundred ms for thousands of chunks),
+    # again only when the documents have changed.
     data = get_collection().get(include=["documents"])
     return data["ids"], BM25(data["documents"])
 
 
 def keyword_ranking(question: str, n: int) -> list[str]:
-    ids, bm25 = _keyword_index()
+    ids, bm25 = _keyword_index(_version())
     scored = sorted(zip(bm25.scores(question), ids), reverse=True)
     return [chunk_id for score, chunk_id in scored[:n] if score > 0]
 
@@ -116,7 +163,7 @@ def _hits(ids: list[str], query_vec: list[float]) -> list[Hit]:
                similarity=float(sum(a * b for a, b in zip(vec, query_vec))))
         for i, doc, meta, vec in zip(data["ids"], data["documents"], data["metadatas"], data["embeddings"])
     }
-    return [by_id[i] for i in ids]
+    return [by_id[i] for i in ids if i in by_id]  # a document can be removed during a search
 
 
 def search(question: str, k: int = config.TOP_K, mode: str | None = None) -> list[Hit]:

@@ -23,6 +23,13 @@ EMBED_REVISION = os.getenv("EMBED_REVISION") or (
 # bge models expect this instruction in front of queries (not in front of passages).
 QUERY_PREFIX = os.getenv("QUERY_PREFIX", "Represent this sentence for searching relevant passages: ")
 
+# Limits for PDFs added in the web UI (ingest.py has none). The size is also set in
+# .streamlit/config.toml, where it stops the browser from sending more.
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", 20))
+MAX_UPLOAD_PAGES = int(os.getenv("MAX_UPLOAD_PAGES", 300))
+MAX_UPLOAD_CHUNKS = int(os.getenv("MAX_UPLOAD_CHUNKS", 3000))
+READ_TIMEOUT = int(os.getenv("READ_TIMEOUT", 120))  # seconds for reading one PDF
+
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 800))  # characters
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", 150))  # characters
 

@@ -52,7 +52,7 @@ python ingest.py
 Indexed 674 chunks from 4 of 4 PDFs into ...\chroma_db
 ```
 
-To use your own documents, put PDFs into `pdfs/` (or set `PDF_DIR`) and run `python ingest.py` again; it rebuilds the index from scratch.
+To use your own documents, add them in the [web UI](#adding-documents), or put PDFs into `pdfs/` (or set `PDF_DIR`) and run `python ingest.py` again; it rebuilds the index from scratch.
 
 ## Asking questions
 
@@ -74,7 +74,18 @@ Web UI:
 streamlit run app.py
 ```
 
-Opens <http://localhost:8501> with a question box, a top-k slider and an expandable list of the retrieved excerpts.
+Opens <http://localhost:8501> with a question box, a slider for the number of excerpts and an expandable list of what was retrieved. Without an API key you can still manage the documents.
+
+### Adding documents
+
+![The Documents tab after adding three files, two of which were refused](docs/images/documents.png)
+
+The *Documents* tab adds, lists and removes PDFs while the app runs, with progress. A new document can be asked about at once, also through an MCP server that is already running.
+
+- **Where the files are kept:** in `pdfs/` (`PDF_DIR`), their text and embeddings in `chroma_db/` (`DB_DIR`), on the computer that runs the app. Git ignores uploaded files. To answer a question, the excerpts found for it are sent to the LLM provider.
+- **What is refused, with the reason:** files over 20 MB, 300 pages or 3000 excerpts, files that aren't PDFs, damaged, password-protected or scanned ones, the same file again (whatever its name), and a name that is taken.
+- **Uploads are treated as hostile.** File names lose folders and special characters. The PDF is read in a separate process that is stopped after 120 seconds. Everything that can fail comes before the first change, and if the change itself fails, it is taken back. Uploads take turns, also with `ingest.py`.
+- **There is no login.** Whoever can open the app can add and delete documents, so [`.streamlit/config.toml`](.streamlit/config.toml) opens it only to this computer.
 
 ## Sample questions and expected citations
 
@@ -99,7 +110,7 @@ Questions that are **not** answered by the corpus:
 
 ## How it works
 
-**Ingestion** ([rag/ingest.py](rag/ingest.py))
+**Ingestion** ([rag/pdf.py](rag/pdf.py), [rag/ingest.py](rag/ingest.py))
 1. Each PDF page is extracted separately with pypdf and cleaned: Unicode NFKC (turns ligatures like "ﬁ" into "fi"), words hyphenated at line ends are re-joined, whitespace is collapsed.
 2. Each page is split into chunks of ~800 characters on sentence boundaries; every chunk starts with the last ~150 characters of the previous one (overlap), so a sentence cut at a chunk border is still found. Chunks never cross pages, so each chunk has exactly one page to cite.
 3. Chunks are embedded with bge-small (normalized vectors) and stored in Chroma with metadata `{source: filename, page: N}`.
@@ -145,7 +156,7 @@ or in **Claude Desktop** (`claude_desktop_config.json`; on Windows the interpret
 }
 ```
 
-Run `python ingest.py` first, and restart the server after re-ingesting.
+Run `python ingest.py` first. The server notices when documents are added, removed or ingested again.
 
 ## Evaluation
 
@@ -232,7 +243,7 @@ pytest
 ruff check .
 ```
 
-The unit tests need no model and no API key. They cover cleaning and chunking, BM25 ranking, citation checking, the evaluation set and the quality gate, blank questions, and PDFs that are empty, damaged, password-protected or scanned. [`tests/test_mcp_server.py`](tests/test_mcp_server.py) starts the MCP server over stdio and calls its tools through a real MCP client; it is skipped until you have built the index with `python ingest.py`.
+The unit tests need no model and no API key. They cover cleaning and chunking, BM25 ranking, citation checking, the evaluation set and the quality gate, blank questions, and PDFs that are empty, damaged, password-protected or scanned. [`tests/test_library.py`](tests/test_library.py) adds and removes documents in a real Chroma index, with hostile files and names, failures at every step, uploads at the same time and changes from another process. [`tests/test_app.py`](tests/test_app.py) clicks through the web UI with Streamlit's AppTest. [`tests/test_mcp_server.py`](tests/test_mcp_server.py) starts the MCP server over stdio and calls its tools through a real MCP client; it is skipped until you have built the index with `python ingest.py`.
 
 ## Project structure
 
@@ -247,7 +258,9 @@ eval/calibration.json, eval/confirmation.json  questions for choosing and confir
 eval/thresholds.json minimum scores for CI
 tests/             unit tests + an MCP client test:   pytest
 rag/config.py      settings (paths, models, chunk size, top-k, search mode, refusal limits)
-rag/ingest.py      PDF -> chunks -> Chroma
+rag/pdf.py         PDF -> chunks, also as a separate process for uploads
+rag/ingest.py      a folder of PDFs -> Chroma
+rag/library.py     add, list and remove single PDFs
 rag/store.py       embeddings, Chroma, BM25, hybrid search, reranking
 rag/answer.py      prompt, LLM call, citations
 rag/llm.py         Gemini / OpenAI / Anthropic client
@@ -271,6 +284,9 @@ All are freely redistributable:
 - Questions work best in English; the embedding model and the keyword search are made for it.
 - Tables and figures come out of pypdf as flat text, so numbers inside charts are retrieved less reliably.
 - The limits for refusing a question belong to the default models and were measured on the four sample PDFs. With other models or very different documents, check the scores with `--show-context` and adjust `MIN_RERANK_SCORE` and `MIN_SIMILARITY`.
+
+- An upload stops when its page is closed, reloaded or used for something else. Nothing half-done stays behind, but it has to be started again. Large PDFs take a while: the 30-page sample took 15 seconds on a laptop, with the model already loaded.
+- Uploading needs memory for the whole file and has no limit on the number of documents; the app is made for one computer, not for the public internet.
 
 ## Next steps
 

@@ -1,6 +1,6 @@
 """Unit tests for text cleaning and chunking. No model or vector store needed."""
 
-from rag.ingest import clean, split_text
+from rag.pdf import clean, split_text
 
 
 def test_clean_fixes_ligatures_hyphenation_and_whitespace():

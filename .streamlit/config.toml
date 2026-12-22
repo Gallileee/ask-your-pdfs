@@ -1,0 +1,9 @@
+[server]
+# Only this computer can open the app: whoever can open it can add and delete documents.
+# For others on the network: streamlit run app.py --server.address 0.0.0.0
+address = "localhost"
+# MB. Keep it the same as MAX_UPLOAD_MB (rag/config.py), which is checked again after the upload.
+maxUploadSize = 20
+
+[browser]
+gatherUsageStats = false

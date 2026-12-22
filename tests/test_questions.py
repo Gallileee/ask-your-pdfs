@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from rag.ingest import chunk_pdf
+from rag.pdf import chunk_pdf
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = json.loads((ROOT / "eval" / "questions.json").read_text(encoding="utf-8"))
