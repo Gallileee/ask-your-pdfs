@@ -2,39 +2,826 @@
   "answerable": [
     {
       "question": "What are the four functions of the AI RMF Core?",
-      "expected": [["nist-ai-rmf.pdf", 25]],
-      "must_mention": ["govern", "map", "measure", "manage"]
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 25,
+          "evidence": "the Core is composed of four functions: GOVERN , MAP, MEASURE , and MANAGE"
+        },
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 8,
+          "evidence": "These functions – GOVERN , MAP, MEASURE , and MANAGE"
+        }
+      ],
+      "must_mention": [
+        "govern",
+        "map",
+        "measure",
+        "manage"
+      ]
     },
     {
       "question": "Which characteristics make an AI system trustworthy according to NIST?",
-      "expected": [["nist-ai-rmf.pdf", 17]],
-      "must_mention": ["valid", "safe", "secure", "accountable", "explainable", "privacy", "fair"]
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 17,
+          "evidence": "Characteristics of trustworthy AI systems include: valid and reliable, safe, secure and resilient"
+        },
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 8,
+          "evidence": "valid and reliable, safe, secure and resilient, accountable and transparent"
+        }
+      ],
+      "must_mention": [
+        "valid",
+        "safe",
+        "secure",
+        "accountable",
+        "explainable",
+        "privacy",
+        "fair"
+      ]
     },
     {
       "question": "What are reflection tokens in Self-RAG?",
-      "expected": [["self-rag.pdf", 1], ["self-rag.pdf", 2]],
-      "must_mention": ["retriev", "critic"]
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 1,
+          "evidence": "special tokens, called reflection tokens"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 3,
+          "evidence": "These reflection tokens (Table 1) signal the need for retrieval"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 4,
+          "evidence": "Four types of reflection tokens"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 10,
+          "evidence": "newly added special tokens, called reflection tokens"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 17,
+          "evidence": "we provide a detailed definition of reflection type"
+        }
+      ],
+      "must_mention": [
+        "retriev",
+        "critic"
+      ]
     },
     {
       "question": "What accuracy does PaLM 540B reach on GSM8K with chain-of-thought prompting?",
-      "expected": [["chain-of-thought.pdf", 2], ["chain-of-thought.pdf", 5]],
-      "must_mention": ["57"]
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 2,
+          "evidence": "33 55 18 57 Solve rate (%)"
+        },
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 20,
+          "evidence": "Chain of thought 56.9 (+39.0)"
+        },
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 21,
+          "evidence": "540B 17.9 56.9"
+        }
+      ],
+      "must_mention": [
+        "57"
+      ]
     },
     {
       "question": "What pooling strategy does SBERT use by default?",
-      "expected": [["sentence-bert.pdf", 3]],
-      "evidence": "The default configuration is MEAN",
-      "must_mention": ["mean"]
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 3,
+          "evidence": "The default configuration is MEAN"
+        },
+        {
+          "file": "sentence-bert.pdf",
+          "page": 4,
+          "evidence": "Our default pooling strategy is MEAN"
+        }
+      ],
+      "must_mention": [
+        "mean"
+      ]
     },
     {
       "question": "How long does it take SBERT to find the most similar pair in 10,000 sentences compared to BERT?",
-      "expected": [["sentence-bert.pdf", 1], ["sentence-bert.pdf", 2]],
-      "must_mention": ["65 hours", "5 seconds"]
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 1,
+          "evidence": "from 65 hours with BERT / RoBERTa to about 5 seconds with SBERT"
+        },
+        {
+          "file": "sentence-bert.pdf",
+          "page": 2,
+          "evidence": "10,000 sentence embeddings (~5 seconds with SBERT)"
+        },
+        {
+          "file": "sentence-bert.pdf",
+          "page": 8,
+          "evidence": "we were able to reduce the effort to about 5 seconds"
+        }
+      ],
+      "must_mention": [
+        "65 hours",
+        "5 seconds"
+      ]
+    },
+    {
+      "question": "Which two datasets of sentence pairs was SBERT trained on?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 3,
+          "evidence": "We train SBERT on the combination of the SNLI"
+        },
+        {
+          "file": "sentence-bert.pdf",
+          "page": 4,
+          "evidence": "MultiNLI contains 430,000 sentence pairs"
+        },
+        {
+          "file": "sentence-bert.pdf",
+          "page": 7,
+          "evidence": "on the SNLI and the Multi-NLI dataset"
+        }
+      ]
+    },
+    {
+      "question": "How many sentence pairs are in the SNLI dataset?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 4,
+          "evidence": "The SNLI is a collection of 570,000 sentence pairs"
+        }
+      ]
+    },
+    {
+      "question": "What batch size and optimizer were used to fine-tune SBERT?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 4,
+          "evidence": "We used a batch-size of 16, Adam optimizer"
+        }
+      ]
+    },
+    {
+      "question": "Which controversial topics does the Argument Facet Similarity corpus cover?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 5,
+          "evidence": "gun control , gay marriage , and death penalty"
+        }
+      ]
+    },
+    {
+      "question": "What is smart batching?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 8,
+          "evidence": "Sentences with similar lengths are grouped together"
+        }
+      ]
+    },
+    {
+      "question": "Which approach computes sentence embeddings the fastest?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 8,
+          "evidence": "by a large margin the fastest method to compute sentence embeddings"
+        }
+      ]
+    },
+    {
+      "question": "On which semantic similarity dataset does Universal Sentence Encoder beat SBERT?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 4,
+          "evidence": "The only dataset where SBERT performs worse than Universal Sentence Encoder is SICK-R"
+        }
+      ]
+    },
+    {
+      "question": "Which distance metric and margin are used in the triplet loss?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 3,
+          "evidence": "As metric we use Euclidean distance"
+        }
+      ]
+    },
+    {
+      "question": "Why is comparing every pair of sentences with BERT impractical for large collections?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 1,
+          "evidence": "unsuitable for various pair regression tasks due to too many possible combinations"
+        }
+      ]
+    },
+    {
+      "question": "How many Wikipedia triplets was the model tested on?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 6,
+          "evidence": "evaluate it on the 222,957 test triplets"
+        }
+      ]
+    },
+    {
+      "question": "How much time is needed to tune SBERT?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 3,
+          "evidence": "SBERT can be tuned in less than 20 minutes"
+        }
+      ]
+    },
+    {
+      "question": "What machine were the embedding speed measurements run on?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 8,
+          "evidence": "Intel i7-5820K CPU"
+        }
+      ]
+    },
+    {
+      "question": "What does the ISSUP token judge?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 4,
+          "evidence": "All of the verification-worthy statement in y is supported by d"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 17,
+          "evidence": "how much information in the output is entailed by the evidence"
+        }
+      ]
+    },
+    {
+      "question": "Which model produced the labelled data used to train the Self-RAG critic?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 5,
+          "evidence": "by prompting GPT-4 to generate reflection tokens"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 17,
+          "evidence": "demonstration pairs to prompt GPT-4"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 18,
+          "evidence": "Prompt GPT-4 to collect a reflection token"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 21,
+          "evidence": "used to prompt GPT-4 to collect reflection tokens"
+        }
+      ]
+    },
+    {
+      "question": "Which pre-trained language model is the critic initialized from?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 5,
+          "evidence": "Llama 2-7B; Touvron et al. 2023) for C initialization"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 18,
+          "evidence": "our final model uses Llama2-7B as a base LM"
+        }
+      ]
+    },
+    {
+      "question": "What GPUs were used to train Self-RAG?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 19,
+          "evidence": "We use 4 Nvidia A100 with 80GB memory"
+        }
+      ]
+    },
+    {
+      "question": "What is the maximum input length for the 7B and 13B Self-RAG models?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 19,
+          "evidence": "2,048 for the 7B model"
+        }
+      ]
+    },
+    {
+      "question": "How does the retrieval threshold control how often Self-RAG retrieves passages?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 6,
+          "evidence": "surpasses a designated threshold, we trigger retrieval"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 10,
+          "evidence": "larger δ results in less retrieval"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 19,
+          "evidence": "we trigger retrieval if the following condition is satisfied"
+        }
+      ]
+    },
+    {
+      "question": "How many instruction-output pairs was Self-RAG trained on?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 7,
+          "evidence": "we use 150k instruction-output pairs"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 10,
+          "evidence": "trained on the full 150k instances"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 17,
+          "evidence": "in total, we use 145,619 instances"
+        }
+      ]
+    },
+    {
+      "question": "Which long-form generation tasks is Self-RAG evaluated on?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 7,
+          "evidence": "Long-form generation tasks include a biography generation task"
+        }
+      ]
+    },
+    {
+      "question": "How accurate is the 13B Self-RAG model on PopQA?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 8,
+          "evidence": "RAG 13 B 55.8 69.3 74.5"
+        }
+      ]
+    },
+    {
+      "question": "How often does Self-RAG give correct answers that are not in the retrieved passages?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 20,
+          "evidence": "while it is only 2% in SELF"
+        }
+      ]
+    },
+    {
+      "question": "Why is training Self-RAG cheaper than RLHF with PPO?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 3,
+          "evidence": "with a far lower training cost compared to RLHF"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 6,
+          "evidence": "This significantly reduces training costs compared to PPO"
+        }
+      ]
+    },
+    {
+      "question": "What happens to fluency when the weight on citation support is increased?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 10,
+          "evidence": "a larger weight results in lower MAUVE scores"
+        }
+      ]
+    },
+    {
+      "question": "How well do the authors' own judgements agree with GPT-4's reflection token predictions?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 5,
+          "evidence": "GPT-4 reflection token predictions show high agreement with human evaluations"
+        },
+        {
+          "file": "self-rag.pdf",
+          "page": 17,
+          "evidence": "our assessments show high agreement with GPT-4 predictions"
+        }
+      ]
+    },
+    {
+      "question": "How many worked examples were written by hand for the arithmetic prompts?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 3,
+          "evidence": "we manually composed a set of eight few-shot exemplars"
+        },
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 4,
+          "evidence": "this single set of eight chain of thought exemplars"
+        }
+      ]
+    },
+    {
+      "question": "When the model got a wrong answer, what share of its reasoning chains were almost correct?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 5,
+          "evidence": "46% of the chains of thought were almost correct"
+        }
+      ]
+    },
+    {
+      "question": "Does chain-of-thought prompting help small language models?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 4,
+          "evidence": "does not positively impact performance for small models"
+        },
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 16,
+          "evidence": "actually hurts performance for most models smaller than 10B parameters"
+        }
+      ]
+    },
+    {
+      "question": "What is the last letter concatenation task?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 8,
+          "evidence": "This task asks the model to concatenate the last letters of words in a name"
+        }
+      ]
+    },
+    {
+      "question": "Which language models were tested with chain-of-thought prompting?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 4,
+          "evidence": "The fourth is UL2 20B"
+        }
+      ]
+    },
+    {
+      "question": "How does PaLM 540B with chain of thought compare with the previous best result on StrategyQA?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 7,
+          "evidence": "StrategyQA (75.6% vs 69.4%)"
+        }
+      ]
+    },
+    {
+      "question": "Did the authors of the chain-of-thought paper finetune any models?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 9,
+          "evidence": "No language models were finetuned in the process of writing this paper"
+        },
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 30,
+          "evidence": "No finetuning was done for this paper"
+        }
+      ]
+    },
+    {
+      "question": "Is the reasoning produced by chain-of-thought prompting guaranteed to be correct?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 9,
+          "evidence": "there is no guarantee of correct reasoning paths"
+        },
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 15,
+          "evidence": "generated chain of thought is not always factual"
+        }
+      ]
+    },
+    {
+      "question": "How strongly can the order of few-shot examples change GPT-3's accuracy on SST-2?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 6,
+          "evidence": "range from near chance (54.3%) to near state of the art (93.4%)"
+        }
+      ]
+    },
+    {
+      "question": "What happens when the model writes only dots instead of reasoning steps?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 6,
+          "evidence": "prompted to output a only sequence of dots"
+        }
+      ]
+    },
+    {
+      "question": "How many evaluation examples does GSM8K contain?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 29,
+          "evidence": "GSM8K 1,319"
+        }
+      ]
+    },
+    {
+      "question": "What does the robot plan to bring after a coke is spilled on the table?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 34,
+          "evidence": "throw away the coke and then bring the user a sponge"
+        }
+      ]
+    },
+    {
+      "question": "What hardware was used to run PaLM 540B inference?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 30,
+          "evidence": "for inference on PaLM 540B we use TPU v4"
+        }
+      ]
+    },
+    {
+      "question": "What are the three categories of AI bias?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 23,
+          "evidence": "systemic, computational and statistical, and human-cognitive"
+        }
+      ]
+    },
+    {
+      "question": "What does risk tolerance mean?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 12,
+          "evidence": "readiness to bear the risk in order to achieve its objectives"
+        }
+      ]
+    },
+    {
+      "question": "What is residual risk?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 13,
+          "evidence": "defined as risk remaining after risk treatment"
+        },
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 37,
+          "evidence": "defined as the sum of all unmitigated risks"
+        }
+      ]
+    },
+    {
+      "question": "How do security and resilience differ?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 20,
+          "evidence": "resilience is the ability to return to normal function after an unexpected adverse event"
+        }
+      ]
+    },
+    {
+      "question": "What is the difference between explainability and interpretability?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 21,
+          "evidence": "interpretability refers to the meaning of AI systems"
+        },
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 22,
+          "evidence": "question of “how” a decision was made in the system"
+        }
+      ]
+    },
+    {
+      "question": "Which function do most users start with once governance is in place?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 26,
+          "evidence": "most users of the AI RMF would start with the MAP function"
+        }
+      ]
+    },
+    {
+      "question": "Do organizations have to follow the AI RMF, or is it optional?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 7,
+          "evidence": "The Framework is intended to be voluntary"
+        },
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 26,
+          "evidence": "Like the AI RMF, the Playbook is voluntary"
+        },
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 47,
+          "evidence": "pro-innovation, and voluntary"
+        }
+      ]
+    },
+    {
+      "question": "When should development and deployment of an AI system be stopped?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 13,
+          "evidence": "development and deployment should cease in a safe manner"
+        }
+      ]
+    },
+    {
+      "question": "How does the framework define an AI system?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 6,
+          "evidence": "engineered or machine-based system that can, for a given set of objectives"
+        }
+      ]
+    },
+    {
+      "question": "Which AI systems may not need human oversight?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 45,
+          "evidence": "such as models used to improve video compression"
+        }
+      ]
+    },
+    {
+      "question": "What can't existing cybersecurity and privacy frameworks do about AI risks?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 44,
+          "evidence": "adequately manage the problem of harmful bias in AI systems"
+        }
+      ]
+    },
+    {
+      "question": "By when will NIST formally review the framework with the AI community?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 3,
+          "evidence": "expected to take place no later than 2028"
+        }
+      ]
+    },
+    {
+      "question": "Who counts as an end user of an AI system?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 42,
+          "evidence": "End users of an AI system are the individuals or groups that use the system"
+        }
+      ]
+    },
+    {
+      "question": "Who was the director of NIST when the framework was published?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 2,
+          "evidence": "Laurie E. Locascio, NIST Director"
+        }
+      ]
     }
   ],
-  "unanswerable": [
-    "What is the capital of Australia?",
-    "Who won the 2022 FIFA World Cup?",
-    "How many GPUs were used to train GPT-4?"
+  "unanswerable": {
+    "off_topic": [
+      "What is the capital of Australia?",
+      "Who won the 2022 FIFA World Cup?",
+      "How do I bake sourdough bread?",
+      "What is the boiling point of ethanol?",
+      "Who wrote Hamlet?",
+      "When was the Eiffel Tower built?"
+    ],
+    "near_topic": [
+      "How many GPUs were used to train GPT-4?",
+      "What accuracy does Self-RAG reach on GSM8K?",
+      "What BLEU score does SBERT achieve on machine translation?",
+      "What are the fines for breaking the EU AI Act?",
+      "How much does ISO 42001 certification cost?",
+      "How much did it cost to train PaLM 540B?",
+      "What is the embedding dimension of OpenAI's text-embedding-3-large?",
+      "Which vector database does Self-RAG store its passages in?"
+    ]
+  },
+  "czech": [
+    {
+      "question": "Jaké jsou čtyři funkce jádra AI RMF?",
+      "translates": "What are the four functions of the AI RMF Core?"
+    },
+    {
+      "question": "Jakou strategii poolingu používá SBERT ve výchozím nastavení?",
+      "translates": "What pooling strategy does SBERT use by default?"
+    },
+    {
+      "question": "Co jsou reflexní tokeny v Self-RAG?",
+      "translates": "What are reflection tokens in Self-RAG?"
+    },
+    {
+      "question": "Jaké přesnosti dosahuje PaLM 540B na GSM8K s promptováním chain-of-thought?",
+      "translates": "What accuracy does PaLM 540B reach on GSM8K with chain-of-thought prompting?"
+    },
+    {
+      "question": "Jaké jsou tři kategorie zkreslení AI?",
+      "translates": "What are the three categories of AI bias?"
+    },
+    {
+      "question": "Co je zbytkové riziko?",
+      "translates": "What is residual risk?"
+    },
+    {
+      "question": "Kolik času je potřeba na doladění SBERT?",
+      "translates": "How much time is needed to tune SBERT?"
+    },
+    {
+      "question": "Jaké grafické karty byly použity k trénování Self-RAG?",
+      "translates": "What GPUs were used to train Self-RAG?"
+    }
   ]
 }

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 
 from . import config
 from .store import embed, get_collection, reset_collection
@@ -84,16 +85,28 @@ def ingest(pdf_dir: Path = config.PDF_DIR) -> None:
     if not pdfs:
         raise SystemExit(f"No PDFs found in {pdf_dir}")
 
+    # Read everything before touching the index: a PDF that can't be read must not
+    # leave the user with an empty or half-built one.
+    readable: list[tuple[str, list[Chunk]]] = []
+    for pdf in pdfs:
+        try:
+            chunks = chunk_pdf(pdf)
+        except PyPdfError as e:  # empty, damaged or password-protected
+            print(f"  {pdf.name}: can't be read ({e}), skipped")
+            continue
+        if not chunks:
+            print(f"  {pdf.name}: no extractable text (scanned PDF?), skipped")
+            continue
+        readable.append((pdf.name, chunks))
+    if not readable:
+        raise SystemExit(f"Nothing to index: none of the PDFs in {pdf_dir} has readable text. The index was not changed.")
+
     # Rebuilding from scratch keeps the index in sync when PDFs are removed or changed.
     reset_collection()
     collection = get_collection()
 
     total = 0
-    for pdf in pdfs:
-        chunks = chunk_pdf(pdf)
-        if not chunks:
-            print(f"  {pdf.name}: no extractable text (scanned PDF?), skipped")
-            continue
+    for name, chunks in readable:
         collection.add(
             ids=[c.id for c in chunks],
             documents=[c.text for c in chunks],
@@ -101,7 +114,7 @@ def ingest(pdf_dir: Path = config.PDF_DIR) -> None:
             metadatas=[{"source": c.source, "page": c.page} for c in chunks],
         )
         pages = len({c.page for c in chunks})
-        print(f"  {pdf.name}: {pages} pages -> {len(chunks)} chunks")
+        print(f"  {name}: {pages} pages -> {len(chunks)} chunks")
         total += len(chunks)
 
-    print(f"Indexed {total} chunks from {len(pdfs)} PDFs into {config.DB_DIR}")
+    print(f"Indexed {total} chunks from {len(readable)} of {len(pdfs)} PDFs into {config.DB_DIR}")
