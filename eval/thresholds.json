@@ -1,0 +1,9 @@
+{
+  "k": 5,
+  "modes": {
+    "vector": {"hit@k": 0, "mrr": 0, "passage@k": 0},
+    "hybrid": {"hit@k": 0, "mrr": 0, "passage@k": 0},
+    "rerank": {"hit@k": 0, "mrr": 0, "passage@k": 0}
+  },
+  "similarity_threshold": {"max_answerable_refused": 0, "min_off_topic_refused": 0}
+}

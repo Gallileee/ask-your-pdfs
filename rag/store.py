@@ -33,7 +33,7 @@ def _model():
     # Imported lazily: loading torch takes a few seconds.
     from sentence_transformers import SentenceTransformer
 
-    return SentenceTransformer(config.EMBED_MODEL)
+    return SentenceTransformer(config.EMBED_MODEL, revision=config.EMBED_REVISION)
 
 
 def embed(texts: list[str]) -> list[list[float]]:
@@ -119,6 +119,8 @@ def _hits(ids: list[str], query_vec: list[float]) -> list[Hit]:
 
 
 def search(question: str, k: int = config.TOP_K, mode: str | None = None) -> list[Hit]:
+    if not question.strip():
+        return []  # an empty query has no meaning, but it would still have "nearest" chunks
     collection = get_collection()
     if collection.count() == 0:
         raise SystemExit("The vector store is empty. Run `python ingest.py` first.")
@@ -154,4 +156,4 @@ def search(question: str, k: int = config.TOP_K, mode: str | None = None) -> lis
 def _reranker():
     from sentence_transformers import CrossEncoder
 
-    return CrossEncoder(config.RERANK_MODEL)
+    return CrossEncoder(config.RERANK_MODEL, revision=config.RERANK_REVISION)

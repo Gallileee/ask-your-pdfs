@@ -15,6 +15,11 @@ COLLECTION = "pdf_chunks"
 # Small (33M params, 384-dim), CPU-friendly retrieval model. Noticeably better than
 # all-MiniLM-L6-v2 on acronyms like "SBERT". Changing it requires re-running ingest.py.
 EMBED_MODEL = os.getenv("EMBED_MODEL", "BAAI/bge-small-en-v1.5")
+# The exact version of the default model, so that an update on Hugging Face can't change the
+# results. Another model uses its latest version unless EMBED_REVISION / RERANK_REVISION is set.
+EMBED_REVISION = os.getenv("EMBED_REVISION") or (
+    "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a" if EMBED_MODEL == "BAAI/bge-small-en-v1.5" else None
+)
 # bge models expect this instruction in front of queries (not in front of passages).
 QUERY_PREFIX = os.getenv("QUERY_PREFIX", "Represent this sentence for searching relevant passages: ")
 
@@ -29,6 +34,9 @@ TOP_K = int(os.getenv("TOP_K", 5))
 #           and each passage together (most accurate, ~0.3 s per question on CPU)
 SEARCH_MODE = os.getenv("SEARCH_MODE", "rerank")
 RERANK_MODEL = os.getenv("RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
+RERANK_REVISION = os.getenv("RERANK_REVISION") or (
+    "233902d25c440f23af6f7d6e94d2946bac0bee0a" if RERANK_MODEL == "cross-encoder/ms-marco-MiniLM-L-6-v2" else None
+)
 # Cosine similarity below this for the best hit means "nothing relevant in the corpus",
 # so we answer "I don't know" without calling the LLM.
 MIN_SIMILARITY = float(os.getenv("MIN_SIMILARITY", 0.5))
