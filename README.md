@@ -189,6 +189,16 @@ What the numbers say, including where a step doesn't help:
 
 **Other languages.** The embedding model is English. Of eight questions asked in Czech, three find the right page; asked in English, seven of the same eight do.
 
+A multilingual embedding model of the same vector size, `intfloat/multilingual-e5-small` (with the `query: ` and `passage: ` prefixes it expects), was measured and **not adopted**. The 58 English questions, and all 20 answerable Czech ones from the three question files:
+
+| Right page in the top 5 | English, bge-small | English, e5-small | Czech, bge-small | Czech, e5-small |
+| --- | --- | --- | --- | --- |
+| `vector` | 46/58 | 48/58 | 10/20 | **15/20** |
+| `hybrid` | 49/58 | 48/58 | 7/20 | 11/20 |
+| `rerank` (default) | 52/58 | 52/58 | 9/20 | 11/20 |
+
+It does find Czech questions better, but in the default mode only two more of twenty: the English keyword search and reranker push the right pages out again. English doesn't change there (MRR 0.81 with both). That isn't worth a new model for everyone, whose similarity limit would also have to be chosen again. The gain is in leaving out the steps that can't read the question.
+
 ### Questions without an answer in the PDFs
 
 Search always returns something, so the app has to decide whether the best excerpt is good enough to ask the LLM at all. Two mistakes are possible. Refusing a question the documents do answer is the worse one, because nothing can repair it. A question let through by mistake costs one LLM call, and the LLM can still say "I don't know".
@@ -227,7 +237,7 @@ The questions of `questions.json` were written from the PDFs and committed befor
 | `hybrid` | 0.81 | 0.65 | 0.72 |
 | `rerank` | 0.86 | 0.78 | 0.81 |
 
-That is about two questions below the measured result: enough for rounding differences between processors, not for a real drop. The build also fails if any answerable question is refused without asking the LLM, more than 2 of the 8 Czech ones, fewer than 5 of the 6 off topic, or fewer than 2 of the 8 near the topic. Package versions ([`constraints.txt`](constraints.txt)) and both model versions ([`rag/config.py`](rag/config.py)) are fixed, so a result only changes when this repo does. The rank of every question was the same on a Windows laptop and on the Linux runner. The job takes about five minutes, half of it the reranker (1.5 s per question there); it uses the CPU-only torch (210 MB) and caches packages and models.
+That is about two questions below the measured result: enough for rounding differences between processors, not for a real drop. The build also fails if any answerable question is refused without asking the LLM, more than 2 of the 8 Czech ones, fewer than 5 of the 6 off topic, or fewer than 2 of the 8 near the topic. Package versions ([`constraints.txt`](constraints.txt)) and both model versions ([`rag/config.py`](rag/config.py)) are fixed, so a result only changes when this repo does. The rank of every question was the same on a Windows laptop and on the Linux runner. The job takes three to five minutes, about half of it the evaluation; it uses the CPU-only torch (210 MB) and caches packages and models.
 
 Broken on purpose, the gate reacts as it should: keyword search that finds nothing gives hybrid 46/58 and fails, a reranker with constant scores gives 20/58 and fails.
 
@@ -290,5 +300,4 @@ All are freely redistributable:
 
 ## Next steps
 
-- A multilingual reranker, so that questions in other languages can be refused by its score too.
-- A multilingual embedding model, measured on the Czech questions.
+- A multilingual reranker together with a multilingual embedding model, so that questions in other languages gain from both, and can be refused by the reranker's score too.

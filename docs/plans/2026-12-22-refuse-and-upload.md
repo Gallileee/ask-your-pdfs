@@ -55,3 +55,6 @@ Streamlit's AppTest and in a browser.
 
 Measured on the Czech and the English questions. Switch only if Czech gains clearly and English
 doesn't lose; otherwise write down the numbers.
+
+Result: not switched. In the default mode `multilingual-e5-small` finds 11 of 20 Czech questions instead
+of 9, and English stays at 52 of 58. The table is in the README.
