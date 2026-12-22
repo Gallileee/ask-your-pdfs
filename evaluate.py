@@ -186,12 +186,12 @@ def main(argv: list[str] | None = None) -> int:
     if gated:
         failures = [f"{m}: {problem}" for m in modes for problem in below(scores[m], thresholds["modes"][m])]
         limit = thresholds["similarity_threshold"]
-        wrong = sum(v < config.MIN_SIMILARITY for v in similarities["answerable"])
-        if wrong > limit["max_answerable_refused"]:
-            failures.append(f"the similarity threshold refuses {wrong} answerable questions, at most {limit['max_answerable_refused']} allowed")
-        right = sum(v < config.MIN_SIMILARITY for v in similarities["off_topic"])
-        if right < limit["min_off_topic_refused"]:
-            failures.append(f"the similarity threshold refuses {right} off-topic questions, needs at least {limit['min_off_topic_refused']}")
+        wrong, most = sum(v < config.MIN_SIMILARITY for v in similarities["answerable"]), limit["max_answerable_refused"]
+        if wrong > most:
+            failures.append(f"the similarity threshold refuses {wrong} answerable questions, at most {most} allowed")
+        right, least = sum(v < config.MIN_SIMILARITY for v in similarities["off_topic"]), limit["min_off_topic_refused"]
+        if right < least:
+            failures.append(f"the similarity threshold refuses {right} off-topic questions, needs at least {least}")
         verdict = "Quality gate FAILED:\n" + "\n".join(f"- {f}" for f in failures) if failures else "Quality gate passed."
     else:
         verdict = f"Quality gate not checked: the thresholds are for the top {thresholds['k']}, this run used {args.k}."
