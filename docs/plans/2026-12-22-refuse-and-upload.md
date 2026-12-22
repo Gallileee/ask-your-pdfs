@@ -23,6 +23,22 @@ Acceptance: the app, the CLI and the MCP server refuse by this limit in `rerank`
 modes and other reranker models keep `MIN_SIMILARITY`; both mistakes are reported on both sets; the
 gate fails when an answerable question is refused or too few of the others are.
 
+**First result: the rule failed.** On the calibration questions it chose -10.04. The final check then
+refused 0 of 58 answerable questions, 1 of 8 in Czech, 2 of 6 off topic and 0 of 8 near the topic:
+no better than `MIN_SIMILARITY`. The cause was visible in the calibration scores already: the reranker
+only reads English. English questions with an answer scored -2.05 or more, but Czech ones went down to
+-11.19, like nonsense, and one limit for both has to go below them.
+
+**Second rule**, written after seeing those results, so `questions.json` is no longer untouched:
+
+- The reranker's limit applies only to questions recognised as English: letters from a to z only, and
+  one of the words what, which, who, whose, when, where, why, how, the, are, does, did. All other
+  questions keep `MIN_SIMILARITY`. A question recognised wrongly as "not English" is only let through.
+- The limit is chosen as above (10 to 1, halfway) on the calibration questions recognised as English.
+- It is confirmed on `eval/confirmation.json`: 48 more questions, committed together with this
+  paragraph before anything is measured on them. Whatever comes out is reported, and nothing is changed
+  afterwards.
+
 ## 2. Documents in the web UI
 
 Acceptance: add, list and remove PDFs without the command line, with progress. Refused with a clear

@@ -15,9 +15,9 @@ from rag.ingest import chunk_pdf
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = json.loads((ROOT / "eval" / "questions.json").read_text(encoding="utf-8"))
-# The questions the refusal limit is chosen on; DATA is only for the final check.
-CALIBRATION = json.loads((ROOT / "eval" / "calibration.json").read_text(encoding="utf-8"))
-ANSWERABLE = DATA["answerable"] + CALIBRATION["answerable"] + CALIBRATION["czech_answerable"]
+# The questions the refusal limit is chosen on, and those it is confirmed on.
+LIMIT_SETS = [json.loads((ROOT / "eval" / f"{name}.json").read_text(encoding="utf-8")) for name in ("calibration", "confirmation")]
+ANSWERABLE = DATA["answerable"] + [q for s in LIMIT_SETS for q in s["answerable"] + s["czech_answerable"]]
 ANSWERS = [(item["question"], a["file"], a["page"], a["evidence"]) for item in ANSWERABLE for a in item["answers"]]
 
 
@@ -40,9 +40,9 @@ def test_no_other_page_with_the_same_evidence_is_missing(question, file, page, e
 
 
 def test_every_question_is_asked_once():
-    # Across both sets: a question in both would make the final check easier than it looks.
+    # Across all the sets: a question in two of them would make the final check easier than it looks.
     questions = [i["question"] for i in ANSWERABLE + DATA["czech"]]
-    questions += [q for data in (DATA, CALIBRATION) for group in data["unanswerable"].values() for q in group]
+    questions += [q for data in (DATA, *LIMIT_SETS) for group in data["unanswerable"].values() for q in group]
     assert [q for q, n in Counter(questions).items() if n > 1] == []
 
 
