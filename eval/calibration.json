@@ -1,0 +1,511 @@
+{
+  "about": "Questions for choosing MIN_RERANK_SCORE. Written and committed before the first measurement; questions.json is kept for the final check, so never choose the limit from that one.",
+  "answerable": [
+    {
+      "question": "Which pooling strategies were compared for SBERT?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 3,
+          "evidence": "We experiment with three pooling strategies"
+        }
+      ]
+    },
+    {
+      "question": "What is the drawback of poly-encoders?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 3,
+          "evidence": "the score function is not symmetric"
+        }
+      ]
+    },
+    {
+      "question": "Which loss is used with the regression objective function?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 3,
+          "evidence": "We use meansquared-error loss as the objective function"
+        }
+      ]
+    },
+    {
+      "question": "How many random seeds were the STS benchmark systems trained with?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 5,
+          "evidence": "All systems are trained with 10 random seeds"
+        }
+      ]
+    },
+    {
+      "question": "How many argument pairs does the AFS corpus contain?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 5,
+          "evidence": "annotated 6,000 sentential argument pairs"
+        }
+      ]
+    },
+    {
+      "question": "Who paid for the Sentence-BERT research?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 9,
+          "evidence": "supported by the German Research Foundation"
+        }
+      ]
+    },
+    {
+      "question": "sbert wikipedia sections training triplets number",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 6,
+          "evidence": "about 1.8 Million training triplets"
+        }
+      ]
+    },
+    {
+      "question": "Why does the Universal Sentence Encoder do well on TREC?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 7,
+          "evidence": "pre-trained on question-answering data"
+        }
+      ]
+    },
+    {
+      "question": "Is it a good idea to compare averaged BERT embeddings with cosine similarity?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 7,
+          "evidence": "infeasible to be used with cosinesimilarity"
+        }
+      ]
+    },
+    {
+      "question": "Which retriever does Self-RAG use by default?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 7,
+          "evidence": "off-the-shelf Contriever-MS MARCO"
+        }
+      ]
+    },
+    {
+      "question": "What beam width is used at the segment level?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 7,
+          "evidence": "we adopt a beam width of 2"
+        }
+      ]
+    },
+    {
+      "question": "What library speeds up Self-RAG inference?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 7,
+          "evidence": "We speed up inference using vllm"
+        }
+      ]
+    },
+    {
+      "question": "How many PopQA questions are in the long-tail subset?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 7,
+          "evidence": "1,399 rare entity queries"
+        }
+      ]
+    },
+    {
+      "question": "Which metric is used to evaluate the generated biographies?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 7,
+          "evidence": "We use FactScore"
+        }
+      ]
+    },
+    {
+      "question": "How does Self-RAG differ from Llama2-FT?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 7,
+          "evidence": "Llama2 is fine-tuned on all training data we use without the reflection tokens"
+        }
+      ]
+    },
+    {
+      "question": "In the ablations, what is the No Critic variant?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 9,
+          "evidence": "No Critic trains an LM"
+        }
+      ]
+    },
+    {
+      "question": "Does Self-RAG beat ChatGPT with retrieval?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 2,
+          "evidence": "outperforms retrieval-augmented ChatGPT on four tasks"
+        }
+      ]
+    },
+    {
+      "question": "Is retrieved text included when the training loss is computed?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 5,
+          "evidence": "we mask out the retrieved text chunks"
+        }
+      ]
+    },
+    {
+      "question": "What is the chain-of-thought paper about?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 1,
+          "evidence": "We explore how generating a chain of thought"
+        }
+      ]
+    },
+    {
+      "question": "Who wrote the paper on chain-of-thought prompting?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 1,
+          "evidence": "Jason Wei Xuezhi Wang"
+        }
+      ]
+    },
+    {
+      "question": "cot benchmarks math word problems list",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 3,
+          "evidence": "five math word problem benchmarks"
+        }
+      ]
+    },
+    {
+      "question": "How many tennis balls does Roger have in the end?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 1,
+          "evidence": "Roger started with 5 balls"
+        },
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 4,
+          "evidence": "Roger started with 5 balls"
+        }
+      ]
+    },
+    {
+      "question": "Does it matter who writes the example reasoning?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 6,
+          "evidence": "outperforms standard prompting for various annotators"
+        }
+      ]
+    },
+    {
+      "question": "What happens if the reasoning comes after the answer instead of before it?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 6,
+          "evidence": "Chain of thought after answer"
+        }
+      ]
+    },
+    {
+      "question": "What is the coin flip task?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 8,
+          "evidence": "whether a coin is still heads up"
+        }
+      ]
+    },
+    {
+      "question": "At what model size do language models start to handle symbolic reasoning?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 8,
+          "evidence": "only arises at the scale of 100B model parameters"
+        }
+      ]
+    },
+    {
+      "question": "Is writing down only the equation enough to solve GSM8K problems?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 5,
+          "evidence": "equation only prompting does not help much for GSM8K"
+        }
+      ]
+    },
+    {
+      "question": "How is risk defined in the AI RMF?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 9,
+          "evidence": "the composite measure of an event"
+        }
+      ]
+    },
+    {
+      "question": "Why is it hard to measure AI risk?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 10,
+          "evidence": "are difficult to measure quantitatively or qualitatively"
+        }
+      ]
+    },
+    {
+      "question": "What law told NIST to write the framework?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 7,
+          "evidence": "As directed by the National Artificial Intelligence Initiative Act of 2020"
+        }
+      ]
+    },
+    {
+      "question": "What does TEVV stand for?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 14,
+          "evidence": "test, evaluation, verification, and validation (TEVV)"
+        },
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 33,
+          "evidence": "test, evaluation, verification, and validation (TEVV)"
+        },
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 40,
+          "evidence": "test, evaluation, verification, and validation (TEVV)"
+        }
+      ]
+    },
+    {
+      "question": "How is robustness defined?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 19,
+          "evidence": "ability of a system to maintain its level of performance"
+        }
+      ]
+    },
+    {
+      "question": "Is a system without harmful bias automatically fair?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 22,
+          "evidence": "Systems in which harmful biases are mitigated are not necessarily fair"
+        }
+      ]
+    },
+    {
+      "question": "What is meant by privacy?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 22,
+          "evidence": "norms and practices that help to safeguard human autonomy"
+        }
+      ]
+    },
+    {
+      "question": "Do small companies have the same problems with AI risk management as big ones?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 14,
+          "evidence": "may face different challenges than large organizations"
+        }
+      ]
+    },
+    {
+      "question": "What kind of risks should be handled first?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 19,
+          "evidence": "call for the most urgent prioritization"
+        },
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 13,
+          "evidence": "call for the most urgent prioritization"
+        }
+      ]
+    }
+  ],
+  "czech_answerable": [
+    {
+      "question": "Které strategie poolingu autoři SBERT porovnávali?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 3,
+          "evidence": "We experiment with three pooling strategies"
+        }
+      ]
+    },
+    {
+      "question": "Kolik párů argumentů obsahuje korpus AFS?",
+      "answers": [
+        {
+          "file": "sentence-bert.pdf",
+          "page": 5,
+          "evidence": "annotated 6,000 sentential argument pairs"
+        }
+      ]
+    },
+    {
+      "question": "Který retriever používá Self-RAG?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 7,
+          "evidence": "off-the-shelf Contriever-MS MARCO"
+        }
+      ]
+    },
+    {
+      "question": "Porazí Self-RAG ChatGPT s vyhledáváním?",
+      "answers": [
+        {
+          "file": "self-rag.pdf",
+          "page": 2,
+          "evidence": "outperforms retrieval-augmented ChatGPT on four tasks"
+        }
+      ]
+    },
+    {
+      "question": "O čem je článek o chain-of-thought promptingu?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 1,
+          "evidence": "We explore how generating a chain of thought"
+        }
+      ]
+    },
+    {
+      "question": "V čem spočívá úloha s hodem mincí?",
+      "answers": [
+        {
+          "file": "chain-of-thought.pdf",
+          "page": 8,
+          "evidence": "whether a coin is still heads up"
+        }
+      ]
+    },
+    {
+      "question": "Jak AI RMF definuje riziko?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 9,
+          "evidence": "the composite measure of an event"
+        }
+      ]
+    },
+    {
+      "question": "Proč je těžké měřit rizika umělé inteligence?",
+      "answers": [
+        {
+          "file": "nist-ai-rmf.pdf",
+          "page": 10,
+          "evidence": "are difficult to measure quantitatively or qualitatively"
+        }
+      ]
+    }
+  ],
+  "unanswerable": {
+    "off_topic": [
+      "What is the tallest mountain in Africa?",
+      "How do I change a flat tyre?",
+      "Who painted the Mona Lisa?",
+      "What time does the pharmacy close?",
+      "Recommend a good restaurant in Prague.",
+      "How many players are in a volleyball team?",
+      "What is the exchange rate of the euro?",
+      "Which vitamins are in carrots?",
+      "How long do cats live?",
+      "Write a poem about autumn.",
+      "What are the symptoms of the flu?",
+      "When did the Roman Empire fall?"
+    ],
+    "near_topic": [
+      "What learning rate schedule was used to train Llama 3?",
+      "How many parameters does GPT-4 have?",
+      "What does the EU AI Act say about facial recognition?",
+      "How does LoRA fine-tuning work?",
+      "What accuracy does SBERT reach on GSM8K?",
+      "How much does the GPT-4 API cost per token?",
+      "Which optimizer was used to pre-train PaLM?",
+      "What is the context window of Claude?",
+      "How does ColBERT compute relevance scores?",
+      "What salary does an AI risk manager earn?",
+      "How many people work at NIST?",
+      "Who is the CEO of OpenAI?",
+      "What is the difference between Chroma and Pinecone?",
+      "How do I install the sentence-transformers library?",
+      "What is tree-of-thoughts prompting?",
+      "How well does Self-RAG work in Czech?",
+      "Which companies are certified under the AI RMF?",
+      "What does SBERT cost for commercial use?",
+      "How long did it take to train Self-RAG?",
+      "What is the carbon footprint of training BERT?"
+    ],
+    "czech": [
+      "Jaké je hlavní město Austrálie?",
+      "Jak se peče kynutá buchta?",
+      "Kolik parametrů má GPT-4?",
+      "Jaké pokuty hrozí za porušení evropského nařízení o AI?"
+    ]
+  }
+}

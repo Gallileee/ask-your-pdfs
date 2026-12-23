@@ -1,0 +1,458 @@
+{
+  "about": "Questions in the forms people type them in: misspelt, long, and about a document that was added later (eval/documents). Written after the limit for refusing was found to be too strict, and committed before anything was measured on them.",
+  "answerable": {
+    "misspelt": [
+      {
+        "question": "What poling strategies were compared for SBERT?",
+        "answers": [
+          {
+            "file": "sentence-bert.pdf",
+            "page": 3,
+            "evidence": "We experiment with three pooling strategies"
+          }
+        ]
+      },
+      {
+        "question": "How many sentance pairs are in the AFS corpus?",
+        "answers": [
+          {
+            "file": "sentence-bert.pdf",
+            "page": 5,
+            "evidence": "annotated 6,000 sentential argument pairs"
+          }
+        ]
+      },
+      {
+        "question": "What is the drawback of polyencodres?",
+        "answers": [
+          {
+            "file": "sentence-bert.pdf",
+            "page": 3,
+            "evidence": "the score function is not symmetric"
+          }
+        ]
+      },
+      {
+        "question": "Wich retriever does Self-RAG use?",
+        "answers": [
+          {
+            "file": "self-rag.pdf",
+            "page": 7,
+            "evidence": "off-the-shelf Contriever-MS MARCO"
+          }
+        ]
+      },
+      {
+        "question": "What are reflecton tokens?",
+        "answers": [
+          {
+            "file": "self-rag.pdf",
+            "page": 1,
+            "evidence": "special tokens, called reflection tokens"
+          },
+          {
+            "file": "self-rag.pdf",
+            "page": 3,
+            "evidence": "These reflection tokens (Table 1) signal the need for retrieval"
+          },
+          {
+            "file": "self-rag.pdf",
+            "page": 4,
+            "evidence": "Four types of reflection tokens"
+          },
+          {
+            "file": "self-rag.pdf",
+            "page": 10,
+            "evidence": "newly added special tokens, called reflection tokens"
+          },
+          {
+            "file": "self-rag.pdf",
+            "page": 17,
+            "evidence": "we provide a detailed definition of reflection type"
+          }
+        ]
+      },
+      {
+        "question": "What does the ISUP token judge?",
+        "answers": [
+          {
+            "file": "self-rag.pdf",
+            "page": 4,
+            "evidence": "All of the verification-worthy statement in y is supported by d"
+          },
+          {
+            "file": "self-rag.pdf",
+            "page": 17,
+            "evidence": "how much information in the output is entailed by the evidence"
+          }
+        ]
+      },
+      {
+        "question": "Why is Self-RAG trainning cheaper than PPO?",
+        "answers": [
+          {
+            "file": "self-rag.pdf",
+            "page": 6,
+            "evidence": "significantly reduces training costs compared to PPO"
+          }
+        ]
+      },
+      {
+        "question": "What is the last leter concatenation task?",
+        "answers": [
+          {
+            "file": "chain-of-thought.pdf",
+            "page": 8,
+            "evidence": "concatenate the last letters of words"
+          }
+        ]
+      },
+      {
+        "question": "What is the coin filp task?",
+        "answers": [
+          {
+            "file": "chain-of-thought.pdf",
+            "page": 8,
+            "evidence": "whether a coin is still heads up"
+          }
+        ]
+      },
+      {
+        "question": "how many exemplars did they compse by hand",
+        "answers": [
+          {
+            "file": "chain-of-thought.pdf",
+            "page": 3,
+            "evidence": "manually composed a set of eight few-shot exemplars"
+          }
+        ]
+      },
+      {
+        "question": "What is risk tollerance?",
+        "answers": [
+          {
+            "file": "nist-ai-rmf.pdf",
+            "page": 12,
+            "evidence": "readiness to bear the risk in order to achieve its objectives"
+          }
+        ]
+      },
+      {
+        "question": "What does robustnes mean?",
+        "answers": [
+          {
+            "file": "nist-ai-rmf.pdf",
+            "page": 19,
+            "evidence": "ability of a system to maintain its level of performance"
+          }
+        ]
+      },
+      {
+        "question": "How do explainabilty and interpretability differ?",
+        "answers": [
+          {
+            "file": "nist-ai-rmf.pdf",
+            "page": 22,
+            "evidence": "Interpretability can answer the question of"
+          }
+        ]
+      },
+      {
+        "question": "Is the framwork volunatry?",
+        "answers": [
+          {
+            "file": "nist-ai-rmf.pdf",
+            "page": 7,
+            "evidence": "The Framework is intended to be voluntary"
+          }
+        ]
+      },
+      {
+        "question": "what is a human basline",
+        "answers": [
+          {
+            "file": "nist-ai-rmf.pdf",
+            "page": 11,
+            "evidence": "requires some form of baseline metrics for comparison"
+          }
+        ]
+      },
+      {
+        "question": "What are the three catagories of AI bais?",
+        "answers": [
+          {
+            "file": "nist-ai-rmf.pdf",
+            "page": 23,
+            "evidence": "systemic, computational and statistical, and human-cognitive"
+          }
+        ]
+      }
+    ],
+    "long": [
+      {
+        "question": "I am a student writing my thesis about sentence embeddings, and my supervisor asked me to justify every design choice. For the triplet network I have to say how the distance between two embeddings is measured and how far apart they should be. Which metric and which margin did the authors of Sentence-BERT take?",
+        "answers": [
+          {
+            "file": "sentence-bert.pdf",
+            "page": 3,
+            "evidence": "As metric we use Euclidean distance and we setε = 1"
+          }
+        ]
+      },
+      {
+        "question": "We have a collection of several thousand support tickets and somebody suggested comparing all of them with each other with plain BERT to find duplicates. I read somewhere that this takes far too long. How long does it take for ten thousand sentences, and how long with SBERT?",
+        "answers": [
+          {
+            "file": "sentence-bert.pdf",
+            "page": 1,
+            "evidence": "educes the effort for finding the most similar pair from 65 hours"
+          }
+        ]
+      },
+      {
+        "question": "Good morning, I'm trying to rebuild the experiments from the Self-RAG paper at home, and before I buy anything I'd like to know which language model they started from, in which sizes, and which one was used for the critic. Could you tell me?",
+        "answers": [
+          {
+            "file": "self-rag.pdf",
+            "page": 7,
+            "evidence": "we use Llama2 7B as our base critic LM"
+          }
+        ]
+      },
+      {
+        "question": "My colleague says that a system like Self-RAG searches for documents before every single sentence, which sounds slow. I think it decides by itself when to search, and that there is even a setting for that. Who is right, and how does it work?",
+        "answers": [
+          {
+            "file": "self-rag.pdf",
+            "page": 6,
+            "evidence": "our framework allows a threshold to be set"
+          }
+        ]
+      },
+      {
+        "question": "In a discussion yesterday somebody claimed that chain-of-thought prompting works with any language model, even a tiny one on a phone. I doubt it. What did the authors find out about small models when they had to solve the symbolic tasks?",
+        "answers": [
+          {
+            "file": "chain-of-thought.pdf",
+            "page": 8,
+            "evidence": "only arises at the scale of 100B model parameters"
+          }
+        ]
+      },
+      {
+        "question": "When I read the examples in the chain-of-thought paper I wondered whether the results depend on the person who wrote them, because everybody explains things in a different way. Did the authors check that, and what came out?",
+        "answers": [
+          {
+            "file": "chain-of-thought.pdf",
+            "page": 6,
+            "evidence": "outperforms standard prompting for various annotators"
+          }
+        ]
+      },
+      {
+        "question": "I work for a small charity that would like to use AI to answer letters. We have no risk department, only two volunteers with some technical knowledge. Does the NIST document say anything about organizations of our size, and whether it is different for them?",
+        "answers": [
+          {
+            "file": "nist-ai-rmf.pdf",
+            "page": 14,
+            "evidence": "may face different challenges than large organizations"
+          }
+        ]
+      },
+      {
+        "question": "For a training course I need one clear sentence about what privacy means in the context of artificial intelligence, preferably from an official source and not from a blog. What does the AI RMF say privacy is?",
+        "answers": [
+          {
+            "file": "nist-ai-rmf.pdf",
+            "page": 22,
+            "evidence": "norms and practices that help to safeguard human autonomy"
+          }
+        ]
+      }
+    ],
+    "new_document": [
+      {
+        "question": "How much does membership cost?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 1,
+            "evidence": "Membership costs 45 pounds a year"
+          }
+        ]
+      },
+      {
+        "question": "Do students get a discount?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 1,
+            "evidence": "people under 18 and students pay half"
+          }
+        ]
+      },
+      {
+        "question": "When was the club founded?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 1,
+            "evidence": "founded in 1987"
+          }
+        ]
+      },
+      {
+        "question": "Where do the Sunday rides start?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 1,
+            "evidence": "leave from the fountain"
+          }
+        ]
+      },
+      {
+        "question": "In what weather is a ride cancelled?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 1,
+            "evidence": "called off when the road is icy"
+          }
+        ]
+      },
+      {
+        "question": "Can I listen to music while riding?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 1,
+            "evidence": "Earphones are not permitted"
+          }
+        ]
+      },
+      {
+        "question": "Do I have to wear a helmet?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 1,
+            "evidence": "Helmets are compulsory"
+          }
+        ]
+      },
+      {
+        "question": "When can I repair my bike in the workshop?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 1,
+            "evidence": "open on Tuesday and Thursday evenings"
+          }
+        ]
+      },
+      {
+        "question": "Who do I tell about a broken tool?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 1,
+            "evidence": "reports it to Priya Nair"
+          }
+        ]
+      },
+      {
+        "question": "How long can I borrow a bike?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 2,
+            "evidence": "borrowed for up to ten days"
+          }
+        ]
+      },
+      {
+        "question": "When do I get my deposit back?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 2,
+            "evidence": "returned if the bike comes back clean"
+          }
+        ]
+      },
+      {
+        "question": "Am I insured if my own bike is damaged?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 2,
+            "evidence": "not damage to your own bike"
+          }
+        ]
+      },
+      {
+        "question": "How many people must be there for a valid vote?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 2,
+            "evidence": "A quarter of the members"
+          }
+        ]
+      },
+      {
+        "question": "What happens after two warnings?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 2,
+            "evidence": "warned twice can be excluded"
+          }
+        ]
+      },
+      {
+        "question": "How much is the depozit for a bike?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 2,
+            "evidence": "deposit of 80 pounds"
+          }
+        ]
+      },
+      {
+        "question": "Can I take the tandem abroad?",
+        "answers": [
+          {
+            "file": "cycling-club.pdf",
+            "page": 2,
+            "evidence": "tandem may not leave the county"
+          }
+        ]
+      }
+    ]
+  },
+  "unanswerable": {
+    "variations": [
+      "What is the captial of Australia?",
+      "Who wrote Hamelt?",
+      "how do i bake soudough bread",
+      "Whta is the boiling point of ethanol?",
+      "How many paramters does GPT-4 have?",
+      "What is the pice of a GPT-4 token?",
+      "I am planning a trip with my parents, who are both over seventy and don't like walking uphill, and we would like to see some old churches and eat well without spending too much. Which town in Italy would you recommend for four days in October?",
+      "My old laptop has become very slow since the last update, it takes minutes to start and the fan is loud all the time. I have already deleted some photos and restarted it twice. What else can I do to make it faster?",
+      "For my thesis I compare several systems that combine language models with a search engine, and I still need the numbers for one of them. How many people use perplexity.ai every month, and how much money does the company make?",
+      "We are thinking about buying a certificate that shows our customers that our AI is safe. How much does the audit for ISO 42001 cost for a company with fifty employees, and how long is the certificate valid?"
+    ],
+    "new_document": [
+      "Does the club have a youth team?",
+      "What colour are the club jerseys?",
+      "How much does a new chain cost?",
+      "Who is the president of the club?",
+      "Which races does the club organize?",
+      "Is there a swimming pool nearby?"
+    ]
+  }
+}

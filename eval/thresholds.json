@@ -1,10 +1,15 @@
 {
-  "about": "Minimum scores for evaluate.py on questions.json. About two questions (hit@k, passage@k) or 0.03 (mrr) below the scores measured on 2026-12-22, so that rounding on another CPU doesn't fail the build and a real drop does. Raise them when the search gets better.",
+  "about": "Minimum scores for evaluate.py on questions.json. About two questions (hit@k, passage@k) or 0.03 (mrr) below the scores measured on 2026-12-22, so that rounding on another CPU doesn't fail the build and a real drop does. Raise them when the search gets better. 'refused' counts the questions held back without asking the LLM.",
   "k": 5,
   "modes": {
     "vector": {"hit@k": 0.75, "mrr": 0.62, "passage@k": 0.60},
     "hybrid": {"hit@k": 0.81, "mrr": 0.65, "passage@k": 0.72},
     "rerank": {"hit@k": 0.86, "mrr": 0.78, "passage@k": 0.81}
   },
-  "similarity_threshold": {"max_answerable_refused": 0, "min_off_topic_refused": 1}
+  "refused": {
+    "vector": {"answerable": {"max": 0}, "off_topic": {"min": 1}},
+    "hybrid": {"answerable": {"max": 0}, "off_topic": {"min": 1}},
+    "rerank": {"answerable": {"max": 0}, "czech": {"max": 2}, "off_topic": {"min": 3},
+               "misspelt": {"max": 1}, "long": {"max": 0}, "new_document": {"max": 1}}
+  }
 }

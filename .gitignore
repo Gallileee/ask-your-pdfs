@@ -5,3 +5,9 @@ __pycache__/
 # The vector store is rebuilt with `python ingest.py`
 chroma_db/
 .claude/
+# Uploaded documents land here; only the samples belong to the repo
+pdfs/*
+!pdfs/chain-of-thought.pdf
+!pdfs/nist-ai-rmf.pdf
+!pdfs/self-rag.pdf
+!pdfs/sentence-bert.pdf

@@ -35,7 +35,7 @@ jobs:
           cache: pip
           cache-dependency-path: constraints.txt
       # No torch: these tests use neither the models nor an index.
-      - run: pip install pypdf cryptography chromadb python-dotenv mcp pytest ruff
+      - run: pip install pypdf cryptography chromadb filelock python-dotenv mcp streamlit pytest ruff
       - run: ruff check .
       - run: pytest
 
@@ -59,7 +59,7 @@ jobs:
       # The CPU build of torch; the default one brings gigabytes of CUDA libraries. Its own
       # dependencies come from PyPI in the next step: that index only has some versions.
       - run: pip install torch --no-deps --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install pypdf cryptography chromadb sentence-transformers python-dotenv mcp pytest
+      - run: pip install pypdf cryptography chromadb filelock sentence-transformers python-dotenv mcp pytest
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/huggingface

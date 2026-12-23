@@ -23,6 +23,13 @@ EMBED_REVISION = os.getenv("EMBED_REVISION") or (
 # bge models expect this instruction in front of queries (not in front of passages).
 QUERY_PREFIX = os.getenv("QUERY_PREFIX", "Represent this sentence for searching relevant passages: ")
 
+# Limits for PDFs added in the web UI (ingest.py has none). The size is also set in
+# .streamlit/config.toml, where it stops the browser from sending more.
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", 20))
+MAX_UPLOAD_PAGES = int(os.getenv("MAX_UPLOAD_PAGES", 300))
+MAX_UPLOAD_CHUNKS = int(os.getenv("MAX_UPLOAD_CHUNKS", 3000))
+READ_TIMEOUT = int(os.getenv("READ_TIMEOUT", 120))  # seconds for reading one PDF
+
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 800))  # characters
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", 150))  # characters
 
@@ -37,8 +44,14 @@ RERANK_MODEL = os.getenv("RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
 RERANK_REVISION = os.getenv("RERANK_REVISION") or (
     "233902d25c440f23af6f7d6e94d2946bac0bee0a" if RERANK_MODEL == "cross-encoder/ms-marco-MiniLM-L-6-v2" else None
 )
-# Cosine similarity below this for the best hit means "nothing relevant in the corpus",
-# so we answer "I don't know" without calling the LLM.
+# When even the best excerpt looks like nonsense, the question is held back: the answer is "I don't
+# know" without asking the LLM, and the user can ask it anyway (rag.answer.ask). English questions
+# in rerank mode need this reranker score. It is a point below the lowest one an answerable question
+# had when it was chosen (docs/plans/2026-12-22-refuse-and-upload.md) and belongs to the default
+# reranker; another one doesn't get a limit unless you set MIN_RERANK_SCORE.
+_rerank_limit = os.getenv("MIN_RERANK_SCORE") or ("-9.3" if RERANK_MODEL == "cross-encoder/ms-marco-MiniLM-L-6-v2" else "")
+MIN_RERANK_SCORE = float(_rerank_limit) if _rerank_limit else None
+# All other questions need this cosine similarity, a much weaker sign.
 MIN_SIMILARITY = float(os.getenv("MIN_SIMILARITY", 0.5))
 
 NOT_FOUND = "I don't know based on the provided documents."

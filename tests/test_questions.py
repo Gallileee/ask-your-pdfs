@@ -11,16 +11,22 @@ from pathlib import Path
 
 import pytest
 
-from rag.ingest import chunk_pdf
+from rag.pdf import chunk_pdf
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = json.loads((ROOT / "eval" / "questions.json").read_text(encoding="utf-8"))
-ANSWERS = [(item["question"], a["file"], a["page"], a["evidence"]) for item in DATA["answerable"] for a in item["answers"]]
+# The questions the refusal limit is chosen on, and those it is confirmed on.
+LIMIT_SETS = [json.loads((ROOT / "eval" / f"{name}.json").read_text(encoding="utf-8")) for name in ("calibration", "confirmation")]
+ROBUSTNESS = json.loads((ROOT / "eval" / "robustness.json").read_text(encoding="utf-8"))
+ANSWERABLE = DATA["answerable"] + [q for s in LIMIT_SETS for q in s["answerable"] + s["czech_answerable"]]
+ANSWERABLE += [q for group in ROBUSTNESS["answerable"].values() for q in group]
+ANSWERS = [(item["question"], a["file"], a["page"], a["evidence"]) for item in ANSWERABLE for a in item["answers"]]
 
 
 @cache
 def chunks(file: str):
-    return chunk_pdf(ROOT / "pdfs" / file)
+    folder = "pdfs" if (ROOT / "pdfs" / file).exists() else "eval/documents"
+    return chunk_pdf(ROOT / folder / file)
 
 
 @pytest.mark.parametrize("question, file, page, evidence", ANSWERS)
@@ -31,14 +37,15 @@ def test_evidence_is_in_one_chunk_of_the_expected_page(question, file, page, evi
 
 @pytest.mark.parametrize("question, file, page, evidence", ANSWERS)
 def test_no_other_page_with_the_same_evidence_is_missing(question, file, page, evidence):
-    listed = {a["page"] for item in DATA["answerable"] if item["question"] == question for a in item["answers"]}
+    listed = {a["page"] for item in ANSWERABLE if item["question"] == question for a in item["answers"]}
     found = {c.page for c in chunks(file) if evidence.lower() in c.text.lower()}
     assert found <= listed
 
 
 def test_every_question_is_asked_once():
-    questions = [i["question"] for i in DATA["answerable"] + DATA["czech"]]
-    questions += [q for group in DATA["unanswerable"].values() for q in group]
+    # Across all the sets: a question in two of them would make the final check easier than it looks.
+    questions = [i["question"] for i in ANSWERABLE + DATA["czech"]]
+    questions += [q for data in (DATA, *LIMIT_SETS, ROBUSTNESS) for group in data["unanswerable"].values() for q in group]
     assert [q for q, n in Counter(questions).items() if n > 1] == []
 
 

@@ -6,7 +6,8 @@ from pypdf import PdfWriter
 import rag.answer
 import rag.ingest
 from rag import config
-from rag.ingest import Chunk, chunk_pdf, ingest
+from rag.ingest import ingest
+from rag.pdf import Chunk, chunk_pdf
 from rag.store import search
 
 
@@ -27,23 +28,15 @@ def write_pdf(path, password=None):
     writer.write(path)
 
 
-class FakeCollection:
-    def __init__(self):
-        self.ids = []
-
-    def add(self, ids, **_):
-        self.ids += ids
-
-
 @pytest.fixture
-def index(monkeypatch):
+def index(tmp_path_factory, monkeypatch):
     """The index as a list of chunk ids; it already holds one chunk from an earlier run."""
-    collection = FakeCollection()
-    collection.ids = ["old"]
-    monkeypatch.setattr(rag.ingest, "get_collection", lambda: collection)
-    monkeypatch.setattr(rag.ingest, "reset_collection", collection.ids.clear)
+    ids = ["old"]
+    monkeypatch.setattr(config, "DB_DIR", tmp_path_factory.mktemp("db"))
+    monkeypatch.setattr(rag.ingest, "add_chunks", lambda chunks, embeddings: ids.extend(c.id for c in chunks))
+    monkeypatch.setattr(rag.ingest, "reset_collection", ids.clear)
     monkeypatch.setattr(rag.ingest, "embed", lambda texts: [[0.0]] * len(texts))
-    return collection
+    return ids
 
 
 def test_scanned_pdf_has_no_chunks(tmp_path):
@@ -63,7 +56,7 @@ def test_unreadable_pdfs_are_skipped_and_the_rest_is_indexed(tmp_path, index, mo
 
     ingest(tmp_path)
 
-    assert index.ids == ["good:p1:c0"]
+    assert index == ["good:p1:c0"]
     out = capsys.readouterr().out
     for name in ("empty.pdf", "broken.pdf", "locked.pdf"):
         assert f"{name}: can't be read" in out
@@ -75,4 +68,17 @@ def test_existing_index_is_kept_when_there_is_nothing_to_index(tmp_path, index):
     write_pdf(tmp_path / "scan.pdf")
     with pytest.raises(SystemExit, match="none of the PDFs"):
         ingest(tmp_path)
-    assert index.ids == ["old"]
+    assert index == ["old"]
+
+
+def test_existing_index_is_kept_when_embedding_fails(tmp_path, index, monkeypatch):
+    (tmp_path / "good.pdf").write_bytes(b"")
+    monkeypatch.setattr(rag.ingest, "chunk_pdf", lambda p: [Chunk("good:p1:c0", "text", "good.pdf", 1)])
+
+    def no_model(texts):
+        raise OSError("can't download the model")
+
+    monkeypatch.setattr(rag.ingest, "embed", no_model)
+    with pytest.raises(OSError):
+        ingest(tmp_path)
+    assert index == ["old"]

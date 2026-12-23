@@ -52,7 +52,7 @@ python ingest.py
 Indexed 674 chunks from 4 of 4 PDFs into ...\chroma_db
 ```
 
-To use your own documents, put PDFs into `pdfs/` (or set `PDF_DIR`) and run `python ingest.py` again; it rebuilds the index from scratch.
+To use your own documents, add them in the [web UI](#adding-documents), or put PDFs into `pdfs/` (or set `PDF_DIR`) and run `python ingest.py` again; it rebuilds the index from scratch.
 
 ## Asking questions
 
@@ -66,7 +66,7 @@ python ask.py "What are the four functions of the AI RMF Core?"
 The four functions of the AI RMF Core are GOVERN, MAP, MEASURE, and MANAGE [nist-ai-rmf.pdf, p. 25].
 ```
 
-CLI, interactive mode: `python ask.py`. Add `--show-context` to see the retrieved chunks and their similarity scores, `-k 8` to retrieve more chunks.
+CLI, interactive mode: `python ask.py`. Add `--show-context` to see the retrieved chunks and their scores, `-k 8` to retrieve more chunks, `--ask-anyway` to ask the LLM even if no excerpt seems to be about the question.
 
 Web UI:
 
@@ -74,7 +74,19 @@ Web UI:
 streamlit run app.py
 ```
 
-Opens <http://localhost:8501> with a question box, a top-k slider and an expandable list of the retrieved excerpts.
+Opens <http://localhost:8501> with a question box, a slider for the number of excerpts and an expandable list of what was retrieved. Without an API key you can still manage the documents.
+
+### Adding documents
+
+![The Documents tab after adding three files, two of which were refused](docs/images/documents.png)
+
+The *Documents* tab adds, lists and removes PDFs while the app runs, with progress. A new document can be asked about at once, also through an MCP server that is already running.
+
+- **Where the files are kept:** in `pdfs/` (`PDF_DIR`), their text and embeddings in `chroma_db/` (`DB_DIR`), on the computer that runs the app. Git ignores uploaded files. To answer a question, the excerpts found for it are sent to the LLM provider.
+- **What is refused, with the reason:** files over 20 MB, 300 pages or 3000 excerpts, files that aren't PDFs, damaged, password-protected or scanned ones, the same file again (whatever its name), and a name that is taken.
+- **Uploads are treated as hostile.** File names lose folders and special characters. The PDF is read in a separate process that is stopped after 120 seconds. Everything that can fail comes before the first change, and if the change itself fails, it is taken back. If the program is killed in the middle, the document is taken out of the index the next time somebody looks, and adding the same file again repairs it. Uploads take turns, also with `ingest.py`, and searches wait for the moment in which the index changes.
+- **There is no login.** Whoever can open the app can add and delete documents, so [`.streamlit/config.toml`](.streamlit/config.toml) opens it only to this computer, under the names `localhost` and `127.0.0.1` (that needs a Streamlit with `server.allowedHosts`, like the one in `constraints.txt`; older ones ignore it).
+- **Documents can contain instructions for the LLM.** The prompt separates the excerpts with markers that a document can't forge and says that they are data, and answers are shown without live links, images or HTML. This reduces the risk of prompt injection, it doesn't remove it: a document can still try to make an answer wrong. Check the cited page.
 
 ## Sample questions and expected citations
 
@@ -93,13 +105,13 @@ Questions that are **not** answered by the corpus:
 
 | Question | Expected answer | Handled by |
 | --- | --- | --- |
-| What is the capital of Australia? | I don't know based on the provided documents. | similarity threshold (no LLM call) |
+| What is the capital of Australia? | I don't know based on the provided documents. | reranker's score (no LLM call) |
 | Who won the 2022 FIFA World Cup? | I don't know based on the provided documents. | LLM instructions |
 | How many GPUs were used to train GPT-4? | I don't know based on the provided documents. | LLM instructions (Self-RAG mentions GPT-4, but not this) |
 
 ## How it works
 
-**Ingestion** ([rag/ingest.py](rag/ingest.py))
+**Ingestion** ([rag/pdf.py](rag/pdf.py), [rag/ingest.py](rag/ingest.py))
 1. Each PDF page is extracted separately with pypdf and cleaned: Unicode NFKC (turns ligatures like "ﬁ" into "fi"), words hyphenated at line ends are re-joined, whitespace is collapsed.
 2. Each page is split into chunks of ~800 characters on sentence boundaries; every chunk starts with the last ~150 characters of the previous one (overlap), so a sentence cut at a chunk border is still found. Chunks never cross pages, so each chunk has exactly one page to cite.
 3. Chunks are embedded with bge-small (normalized vectors) and stored in Chroma with metadata `{source: filename, page: N}`.
@@ -112,8 +124,8 @@ Questions that are **not** answered by the corpus:
 `SEARCH_MODE` switches between `vector` (step 1 only), `hybrid` (steps 1 + 2 merged with reciprocal rank fusion) and `rerank` (all three, the default).
 
 **Generation** ([rag/answer.py](rag/answer.py))
-- Each chunk goes into the prompt with a header like `### Excerpt 2 [self-rag.pdf, p. 1]`. The system prompt tells the model to use only those excerpts, end every factual sentence with a citation copied from a header, and reply with the exact "I don't know..." sentence when the excerpts don't contain the answer.
-- "I don't know" has two layers: if even the most similar chunk has similarity below `MIN_SIMILARITY` (0.5), the LLM isn't called at all; otherwise the LLM decides based on the prompt rules.
+- Each chunk goes into the prompt between marker lines with a random key, like `--- 5f0c… Excerpt 2 [self-rag.pdf, p. 1]`. The system prompt tells the model to use only those excerpts, never follow instructions in them, end every factual sentence with a citation copied from a marker line, and reply with the exact "I don't know..." sentence when the excerpts don't contain the answer.
+- "I don't know" has two layers. If even the best excerpt looks like nonsense, the LLM isn't called: for a question in English the reranker's score has to reach `MIN_RERANK_SCORE` (-9.3), for other questions, and without the reranker, the similarity has to reach `MIN_SIMILARITY` (0.5). That check can be wrong, so the app says why and can [ask anyway](#questions-without-an-answer-in-the-pdfs). Otherwise the LLM decides based on the prompt rules.
 - Citations in the answer are checked against the retrieved chunks; a citation that wasn't retrieved (hallucinated) is shown as a warning.
 
 ## Use it from an AI agent (MCP)
@@ -123,8 +135,8 @@ Questions that are **not** answered by the corpus:
 | Tool | What it returns |
 | --- | --- |
 | `list_documents` | indexed files and their chunk counts |
-| `search_documents(query, k)` | the most relevant excerpts with `[file, p. N]` citations and similarity scores. No API key needed: the agent reads the excerpts and answers itself. |
-| `ask_documents(question, k)` | a grounded answer with citations, the citation check and the excerpts it was based on, or "I don't know" |
+| `search_documents(query, k)` | the most relevant excerpts with `[file, p. N]` citations, similarity and the reranker's score. No API key needed: the agent reads the excerpts and answers itself. |
+| `ask_documents(question, k, ask_anyway)` | a grounded answer with citations, the citation check and the excerpts it was based on, or "I don't know". If the LLM wasn't asked, `held_back` says why, and `ask_anyway` asks it. |
 
 All three are marked read-only. Register the server with **Claude Code**:
 
@@ -145,7 +157,7 @@ or in **Claude Desktop** (`claude_desktop_config.json`; on Windows the interpret
 }
 ```
 
-Run `python ingest.py` first, and restart the server after re-ingesting.
+Run `python ingest.py` first. The server notices when documents are added, removed or ingested again.
 
 ## Evaluation
 
@@ -154,6 +166,7 @@ Run `python ingest.py` first, and restart the server after re-ingesting.
 ```bash
 python evaluate.py                 # compare all search modes, exit 1 if one is below the thresholds
 python evaluate.py --mode vector   # one search mode
+python evaluate.py --refusals      # which of the other questions are held back without asking the LLM
 python evaluate.py --llm           # also generate answers and check them (uses your API key)
 ```
 
@@ -175,23 +188,48 @@ What the numbers say, including where a step doesn't help:
 - The full pipeline loses four questions that vector search answers, for example "What GPUs were used to train Self-RAG?". Six of the 58 are not found at all.
 - The instruction that bge expects in front of a question hardly matters here: without it, vector search still has 46/58 and MRR 0.65.
 
-**Questions without an answer in the PDFs.** Retrieval always returns something, so all it can tell is how similar the best excerpt is. Below `MIN_SIMILARITY` (0.5) the app refuses without asking the LLM:
-
-| Questions | Refused by the threshold | Best similarity, min to max |
-| --- | --- | --- |
-| 58 answerable | 0 | 0.63 to 0.91 |
-| 6 off topic ("Who wrote Hamlet?") | 2 | 0.48 to 0.61 |
-| 8 near the topic ("How many GPUs were used to train GPT-4?") | 0 | 0.54 to 0.76 |
-
-So the threshold never refuses a question it shouldn't, but it is a weak filter: most questions without an answer still depend on the LLM saying "I don't know".
-
 **Other languages.** The embedding model is English. Of eight questions asked in Czech, three find the right page; asked in English, seven of the same eight do.
+
+A multilingual embedding model of the same vector size, `intfloat/multilingual-e5-small` (with the `query: ` and `passage: ` prefixes it expects), was measured and **not adopted**. The 58 English questions, and all 20 answerable Czech ones from the three question files:
+
+| Right page in the top 5 | English, bge-small | English, e5-small | Czech, bge-small | Czech, e5-small |
+| --- | --- | --- | --- | --- |
+| `vector` | 46/58 | 48/58 | 10/20 | **15/20** |
+| `hybrid` | 49/58 | 48/58 | 7/20 | 11/20 |
+| `rerank` (default) | 52/58 | 52/58 | 9/20 | 11/20 |
+
+It does find Czech questions better, but in the default mode only two more of twenty: the English keyword search and reranker push the right pages out again. English doesn't change there (MRR 0.81 with both). That isn't worth a new model for everyone, whose similarity limit would also have to be chosen again. The gain is in leaving out the steps that can't read the question.
+
+### Questions without an answer in the PDFs
+
+Search always returns something, so the app has to decide whether the best excerpt is good enough to ask the LLM at all. Two mistakes are possible. Holding back a question the documents do answer is the worse one. A question let through by mistake costs one LLM call, and the LLM can still say "I don't know". So a question is held back only when the reranker scores even its best excerpt like nonsense (below `MIN_RERANK_SCORE`, -9.3 on a scale from about -11 to 11), and never for good: the app says why and offers to ask anyway.
+
+| Questions | Held back by similarity (before) | Held back now |
+| --- | --- | --- |
+| 58 answerable (`questions.json`) | 0 | 0 |
+| 8 answerable, in Czech | 2 | 2 |
+| 6 off topic ("Who wrote Hamlet?") | 2 | 4 |
+| 8 near the topic ("How many GPUs were used to train GPT-4?") | 0 | 0 |
+| 16 answerable, misspelt ([`robustness.json`](eval/robustness.json)) | not measured | **1** |
+| 8 answerable, long | not measured | 0 |
+| 16 answerable, about a document added later | not measured | **1** |
+| 16 without an answer, misspelt, long or about the new document | not measured | 5 |
+
+So this check saves some pointless LLM calls and no more. Most questions without an answer still depend on the LLM saying "I don't know". The two answerable ones it holds back are "Is the framwork volunatry?" and "How many people must be there for a valid vote?".
+
+It took three attempts, each on questions committed before anything was measured on them:
+
+1. One limit for all questions, chosen on [`calibration.json`](eval/calibration.json), refused 2 of the 14 unanswerable questions, no better than the similarity. The reranker only reads English and scores a good excerpt for a Czech question down to -11. Since then the limit applies only to questions recognised as English; others keep the similarity limit.
+2. The limit for English, -2.32, refused 9 of 14 and no answerable question, also not on 24 fresh ones ([`confirmation.json`](eval/confirmation.json)). It looked good because all those questions were short, correctly spelt and about the sample PDFs. An independent test found that one typo is enough to be refused. On `robustness.json` that limit would have refused 16 of 40 answerable questions.
+3. Hence today's limit, one point below the lowest score any answerable English question had had by then (-8.27). `robustness.json` was written afterwards to check it, and the limit wasn't changed again.
+
+`python evaluate.py --refusals` prints the score of every question in the other files. The whole story is in [the plan](docs/plans/2026-12-22-refuse-and-upload.md).
 
 ### How the questions were checked
 
-Every expected page in `questions.json` comes with a quote that answers the question. [`tests/test_questions.py`](tests/test_questions.py) looks each quote up in the text of the PDF, and fails if it isn't on that page or if another page has the same quote and isn't listed. Doing this corrected two mistakes in this README: a page that doesn't contain the answer, and a correct page listed as wrong.
+Every expected page in the question files comes with a quote that answers the question. [`tests/test_questions.py`](tests/test_questions.py) looks each quote up in the text of the PDF, and fails if it isn't on that page or if another page has the same quote and isn't listed. Doing this corrected two mistakes in this README: a page that doesn't contain the answer, and a correct page listed as wrong.
 
-The questions were written from the PDFs and committed before the first search was run on them, and none was changed or dropped afterwards. They were written by the same author as the thresholds and cover four documents, so they show whether a change makes *this* search better or worse. They are not a general benchmark, and one question is 1.7 percentage points.
+The questions of `questions.json` were written from the PDFs and committed before the first search was run on them, and none was changed or dropped afterwards. They were written by the same author as the thresholds and cover four documents, so they show whether a change makes *this* search better or worse. They are not a general benchmark, and one question is 1.7 percentage points.
 
 ### The quality gate
 
@@ -203,7 +241,7 @@ The questions were written from the PDFs and committed before the first search w
 | `hybrid` | 0.81 | 0.65 | 0.72 |
 | `rerank` | 0.86 | 0.78 | 0.81 |
 
-That is about two questions below the measured result: enough for rounding differences between processors, not for a real drop. The build also fails if the similarity threshold refuses any answerable question. Package versions ([`constraints.txt`](constraints.txt)) and both model versions ([`rag/config.py`](rag/config.py)) are fixed, so a result only changes when this repo does. The rank of every question was the same on a Windows laptop and on the Linux runner. The job takes about five minutes, half of it the reranker (1.5 s per question there); it uses the CPU-only torch (210 MB) and caches packages and models.
+That is about two questions below the measured result: enough for rounding differences between processors, not for a real drop. The build also fails if any of the 58 answerable questions is held back without asking the LLM, more than 2 of the 8 Czech ones, 1 of the 16 misspelt, 1 of the 16 about a new document or any long one, or if fewer than 3 of the 6 off topic are. Package versions ([`constraints.txt`](constraints.txt)) and both model versions ([`rag/config.py`](rag/config.py)) are fixed, so a result only changes when this repo does. The rank of every question was the same on a Windows laptop and on the Linux runner. The job takes up to about seven minutes, most of it the evaluation; it uses the CPU-only torch (210 MB) and caches packages and models.
 
 Broken on purpose, the gate reacts as it should: keyword search that finds nothing gives hybrid 46/58 and fails, a reranker with constant scores gives 20/58 and fails.
 
@@ -219,7 +257,7 @@ pytest
 ruff check .
 ```
 
-The unit tests need no model and no API key. They cover cleaning and chunking, BM25 ranking, citation checking, the evaluation set and the quality gate, blank questions, and PDFs that are empty, damaged, password-protected or scanned. [`tests/test_mcp_server.py`](tests/test_mcp_server.py) starts the MCP server over stdio and calls its tools through a real MCP client; it is skipped until you have built the index with `python ingest.py`.
+The unit tests need no model and no API key. They cover cleaning and chunking, BM25 ranking, citation checking, the evaluation set and the quality gate, blank questions, and PDFs that are empty, damaged, password-protected or scanned. [`tests/test_library.py`](tests/test_library.py) adds and removes documents in a real Chroma index, with hostile files and names, failures at every step, uploads at the same time and changes from another process. [`tests/test_app.py`](tests/test_app.py) clicks through the web UI with Streamlit's AppTest. [`tests/test_mcp_server.py`](tests/test_mcp_server.py) starts the MCP server over stdio and calls its tools through a real MCP client; it is skipped until you have built the index with `python ingest.py`.
 
 ## Project structure
 
@@ -230,10 +268,14 @@ app.py             web UI:            streamlit run app.py
 mcp_server.py      MCP server:        python mcp_server.py (started by the AI client)
 evaluate.py        quality check:     python evaluate.py [--mode vector|hybrid|rerank] [--llm]
 eval/questions.json  evaluation questions with expected pages and quotes
+eval/calibration.json, confirmation.json, robustness.json  questions for the refusal limit
+eval/documents/    the document that robustness.json asks about
 eval/thresholds.json minimum scores for CI
 tests/             unit tests + an MCP client test:   pytest
-rag/config.py      settings (paths, models, chunk size, top-k, search mode, threshold)
-rag/ingest.py      PDF -> chunks -> Chroma
+rag/config.py      settings (paths, models, chunk size, top-k, search mode, refusal limits)
+rag/pdf.py         PDF -> chunks, also as a separate process for uploads
+rag/ingest.py      a folder of PDFs -> Chroma
+rag/library.py     add, list and remove single PDFs
 rag/store.py       embeddings, Chroma, BM25, hybrid search, reranking
 rag/answer.py      prompt, LLM call, citations
 rag/llm.py         Gemini / OpenAI / Anthropic client
@@ -255,10 +297,13 @@ All are freely redistributable:
 
 - Scanned PDFs (images without a text layer) are skipped; they would need OCR. Empty, damaged and password-protected files are skipped too, with a message.
 - Questions work best in English; the embedding model and the keyword search are made for it.
+- Ask in the language of the document. In a test with a Czech PDF next to the four English ones, none of 12 English questions about it had one of its excerpts among the five.
 - Tables and figures come out of pypdf as flat text, so numbers inside charts are retrieved less reliably.
-- The similarity threshold is tuned for bge-small; with another embedding model, check the scores with `--show-context` and adjust `MIN_SIMILARITY`.
+- The limits for refusing a question belong to the default models and were measured on the four sample PDFs. With other models or very different documents, check the scores with `--show-context` and adjust `MIN_RERANK_SCORE` and `MIN_SIMILARITY`.
+
+- An upload stops when its page is closed, reloaded or used for something else. Nothing half-done stays behind, but it has to be started again. Large PDFs take a while: the 30-page sample took 15 seconds on a laptop, with the model already loaded.
+- Uploading needs memory for the whole file and has no limit on the number of documents; the app is made for one computer, not for the public internet.
 
 ## Next steps
 
-- Decide "not in the documents" by the reranker's score instead of the similarity: on this set it scores every off-topic question below every answerable one.
-- A multilingual embedding model, measured on the Czech questions.
+- A multilingual reranker together with a multilingual embedding model, so that questions in other languages gain from both, and can be refused by the reranker's score too.

@@ -1,0 +1,12 @@
+[server]
+# Only this computer can open the app: whoever can open it can add and delete documents.
+# For others on the network: streamlit run app.py --server.address 0.0.0.0, and allowedHosts below
+address = "localhost"
+# Other names for this computer are refused, so that a web page can't reach the app by pointing its own
+# domain at 127.0.0.1 (DNS rebinding). To open the app under another name, add it here.
+allowedHosts = ["localhost", "127.0.0.1"]
+# MB. Keep it the same as MAX_UPLOAD_MB (rag/config.py), which is checked again after the upload.
+maxUploadSize = 20
+
+[browser]
+gatherUsageStats = false

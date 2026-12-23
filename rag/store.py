@@ -7,11 +7,18 @@ the candidates of both re-ordered by a cross-encoder ("rerank", the default).
 
 import math
 import re
+import threading
+import time
+import uuid
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
 
 import chromadb
+from chromadb.api.shared_system_client import SharedSystemClient
+from chromadb.errors import ChromaError
+from filelock import FileLock, Timeout
 
 from . import config
 
@@ -22,6 +29,7 @@ class Hit:
     source: str
     page: int
     similarity: float  # cosine similarity to the question, 1.0 = identical
+    relevance: float | None = None  # the reranker's score (about -11 to 11); None in the other search modes
 
     @property
     def citation(self) -> str:
@@ -41,9 +49,28 @@ def embed(texts: list[str]) -> list[list[float]]:
     return _model().encode(texts, normalize_embeddings=True, batch_size=32).tolist()
 
 
-@lru_cache(maxsize=1)
+_PROCESS = uuid.uuid4().hex  # marks the changes made by this process
+_open_lock = threading.Lock()
+_opened: tuple | None = None  # the client, and the version of the index when it was opened
+
+
 def _client():
-    return chromadb.PersistentClient(path=str(config.DB_DIR))
+    """Chroma keeps parts of the index in memory and doesn't notice when another process changes
+    it: searches then fail or miss documents. So the index is opened again after such a change."""
+    global _opened
+    version = _version()
+    with _open_lock:
+        if _opened is None or not (version == _opened[1] or version.startswith(_PROCESS)):
+            SharedSystemClient.clear_system_cache()  # searches still running keep the old one
+            _opened = chromadb.PersistentClient(path=str(config.DB_DIR)), version
+        return _opened[0]
+
+
+def forget() -> None:
+    """After config.DB_DIR has changed: open the index again at the next use."""
+    global _opened
+    _opened = None
+    _keyword_index.cache_clear()
 
 
 def get_collection():
@@ -55,6 +82,82 @@ def reset_collection() -> None:
         _client().delete_collection(config.COLLECTION)
     except Exception:  # collection doesn't exist yet
         pass
+
+
+BATCH = 2000  # Chroma refuses more than about 5000 chunks at once
+
+
+def add_chunks(chunks: list, embeddings: list[list[float]]) -> None:
+    """Add all the chunks of one document. Each knows how many there are ("of"), so that a document
+    whose writing was interrupted between two batches can be recognised."""
+    for i in range(0, len(chunks), BATCH):
+        part = chunks[i : i + BATCH]
+        get_collection().add(
+            ids=[c.id for c in part],
+            documents=[c.text for c in part],
+            embeddings=embeddings[i : i + BATCH],
+            metadatas=[{"source": c.source, "page": c.page, "of": len(chunks)} for c in part],
+        )
+
+
+def index_lock(timeout: float = -1) -> FileLock:
+    """Held while the index changes, so that two uploads, or an upload and ingest.py, take turns.
+    The system releases it when a process dies. Raises filelock.Timeout after `timeout` seconds."""
+    config.DB_DIR.mkdir(parents=True, exist_ok=True)
+    return FileLock(config.DB_DIR / "index.lock", timeout=timeout)
+
+
+CHANGING = "changing"
+
+
+@contextmanager
+def index_change():
+    """Around every change of the index, with index_lock held. Other processes that use the index
+    (web UI, MCP server) learn from the version that what they have in memory is out of date, and
+    from the mark that a change is going on. If it stays, because the process was killed or the
+    change failed, whoever uses the index next tidies up (settle)."""
+    version = config.DB_DIR / "version"
+    _client()  # notice a change by another process now: the version below would hide it from us
+    # If this fails, for example because the disk is full, nothing has been changed yet.
+    version.write_text(f"{_PROCESS} {uuid.uuid4().hex} {CHANGING}", encoding="ascii")
+    yield
+    try:
+        version.write_text(f"{_PROCESS} {uuid.uuid4().hex}", encoding="ascii")
+    except OSError:  # the change itself is done, so don't report a failure
+        pass
+
+
+def settle(timeout: float = 30) -> None:
+    """Before reading: wait for a change that is going on, and tidy up after one that was interrupted."""
+    deadline = time.monotonic() + timeout
+    while _version().endswith(CHANGING) and time.monotonic() < deadline:
+        try:
+            with index_lock(timeout=0.2):
+                tidy_up()
+                return
+        except Timeout:
+            pass
+
+
+def tidy_up() -> None:
+    """After an interrupted change: take documents that are only partly in the index out of it.
+    Their files stay. The caller holds index_lock, so no change can be going on."""
+    if not _version().endswith(CHANGING):
+        return
+    with index_change():
+        metadatas = get_collection().get(include=["metadatas"])["metadatas"]
+        found = Counter(m["source"] for m in metadatas)
+        expected = {m["source"]: m["of"] for m in metadatas if "of" in m}  # not in older indexes
+        for source, n in expected.items():
+            if found[source] != n:
+                get_collection().delete(where={"source": source})
+
+
+def _version() -> str:
+    try:
+        return (config.DB_DIR / "version").read_text(encoding="ascii")
+    except OSError:  # an index made before this file existed
+        return ""
 
 
 # ---------- keyword search (BM25) ----------
@@ -91,15 +194,15 @@ class BM25:
 
 
 @lru_cache(maxsize=1)
-def _keyword_index() -> tuple[list[str], BM25]:
-    # Built once per process from the chunks already in Chroma (a few hundred ms for
-    # thousands of chunks). Restart long-running processes after re-ingesting.
+def _keyword_index(version: str) -> tuple[list[str], BM25]:
+    # Built from the chunks already in Chroma (a few hundred ms for thousands of chunks),
+    # again only when the documents have changed.
     data = get_collection().get(include=["documents"])
     return data["ids"], BM25(data["documents"])
 
 
 def keyword_ranking(question: str, n: int) -> list[str]:
-    ids, bm25 = _keyword_index()
+    ids, bm25 = _keyword_index(_version())
     scored = sorted(zip(bm25.scores(question), ids), reverse=True)
     return [chunk_id for score, chunk_id in scored[:n] if score > 0]
 
@@ -115,15 +218,35 @@ def _hits(ids: list[str], query_vec: list[float]) -> list[Hit]:
                similarity=float(sum(a * b for a, b in zip(vec, query_vec))))
         for i, doc, meta, vec in zip(data["ids"], data["documents"], data["metadatas"], data["embeddings"])
     }
-    return [by_id[i] for i in ids]
+    return [by_id[i] for i in ids if i in by_id]  # a document can be removed during a search
+
+
+class EmptyIndex(SystemExit):
+    pass
 
 
 def search(question: str, k: int = config.TOP_K, mode: str | None = None) -> list[Hit]:
     if not question.strip():
         return []  # an empty query has no meaning, but it would still have "nearest" chunks
+    # A change during the search can make it fail or miss documents: look again when that is done.
+    for _ in range(4):
+        settle()
+        version = _version()
+        try:
+            hits, error = _search(question, k, mode), None
+        except (EmptyIndex, ChromaError) as e:
+            hits, error = [], e
+        if _version() == version and not version.endswith(CHANGING):
+            break
+    if error:
+        raise error
+    return hits
+
+
+def _search(question: str, k: int, mode: str | None) -> list[Hit]:
     collection = get_collection()
     if collection.count() == 0:
-        raise SystemExit("The vector store is empty. Run `python ingest.py` first.")
+        raise EmptyIndex("The vector store is empty. Run `python ingest.py` first.")
     mode = mode or config.SEARCH_MODE
 
     if mode not in ("vector", "hybrid", "rerank"):
@@ -140,8 +263,9 @@ def search(question: str, k: int = config.TOP_K, mode: str | None = None) -> lis
     if mode == "rerank":
         candidates = _hits(list(dict.fromkeys(vector_ids + keyword_ids)), query_vec)
         scores = _reranker().predict([(question, h.text) for h in candidates])
-        ranked = sorted(zip(scores, range(len(candidates))), reverse=True)
-        return [candidates[i] for _, i in ranked[:k]]
+        for hit, relevance in zip(candidates, scores):
+            hit.relevance = float(relevance)
+        return sorted(candidates, key=lambda h: h.relevance, reverse=True)[:k]
 
     # Reciprocal rank fusion: a chunk ranked high by either method rises to the top;
     # 60 is the usual damping constant, so no single rank dominates.

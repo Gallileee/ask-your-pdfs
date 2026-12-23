@@ -10,21 +10,32 @@ For questions the documents can answer, each mode is scored on the top-k excerpt
   passage@k      stricter: does an excerpt contain the very words that answer the question?
                  (the right page has several excerpts, and only some of them help the LLM)
 
-For questions they can't answer, retrieval alone can only say how many fall below the
-similarity threshold (config.MIN_SIMILARITY) and are refused without asking the LLM.
+It also counts the questions held back without asking the LLM, because even the best excerpt
+scores like nonsense (config.MIN_RERANK_SCORE and MIN_SIMILARITY, see rag.answer). Doing that to
+a question the documents answer is the worse mistake; eval/robustness.json has questions in the
+forms that provoke it.
+
+    python evaluate.py --refusals       # the scores of the questions in the other files of eval/
 
 Exits with status 1 if a score is below eval/thresholds.json, so it can guard changes in CI.
 """
 
 import argparse
 import json
+import shutil
 import sys
+import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from rag import config
 
 QUESTIONS = Path(__file__).parent / "eval" / "questions.json"
+CALIBRATION = Path(__file__).parent / "eval" / "calibration.json"
+CONFIRMATION = Path(__file__).parent / "eval" / "confirmation.json"
+ROBUSTNESS = Path(__file__).parent / "eval" / "robustness.json"
+NEW_DOCUMENT = Path(__file__).parent / "eval" / "documents" / "cycling-club.pdf"
 THRESHOLDS = Path(__file__).parent / "eval" / "thresholds.json"
 MODES = ("vector", "hybrid", "rerank")
 
@@ -76,18 +87,75 @@ def table(scores: dict[str, dict[str, float]], n: int, k: int) -> str:
     return "\n".join(lines)
 
 
-def best_similarity(hits: list) -> float:
-    # The same rule as in rag.answer.ask: the best excerpt decides, whatever its rank.
-    return max((h.similarity for h in hits), default=0.0)
+def ask_all(questions: list[str], k: int, mode: str) -> list[tuple[str, list]]:
+    from rag.store import search
+
+    return [(q, search(q, k, mode)) for q in questions]
 
 
-def similarity_report(groups: dict[str, list[float]]) -> str:
-    low = config.MIN_SIMILARITY
-    lines = [f"| Questions | below {low} (refused) | best similarity, min to max |", "| --- | --- | --- |"]
-    for name, values in groups.items():
-        refused = sum(v < low for v in values)
-        lines.append(f"| {name} | {refused}/{len(values)} | {min(values):.2f} to {max(values):.2f} |")
+def best_score(hits: list) -> float:
+    """What the refusal is decided by: the reranker's score, or the similarity without it."""
+    return max((h.similarity if h.relevance is None else h.relevance for h in hits), default=0.0)
+
+
+def held_back(group: list[tuple[str, list]]) -> int:
+    from rag.answer import reason_to_hold_back
+
+    return sum(reason_to_hold_back(question, hits) is not None for question, hits in group)
+
+
+def refusal_report(groups: dict[str, list[tuple[str, list]]]) -> str:
+    lines = ["| Questions | held back | best score, min to max |", "| --- | --- | --- |"]
+    for name, group in groups.items():
+        scores = [best_score(hits) for _, hits in group]
+        lines.append(f"| {name.replace('_', ' ')} | {held_back(group)}/{len(group)} | {min(scores):.2f} to {max(scores):.2f} |")
     return "\n".join(lines)
+
+
+@contextmanager
+def with_document(pdf: Path):
+    """Search a copy of the index to which `pdf` has been added, as if it had been uploaded."""
+    from rag import library, store
+
+    real = config.PDF_DIR, config.DB_DIR
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        shutil.copytree(config.DB_DIR, Path(folder) / "db")
+        try:
+            config.PDF_DIR, config.DB_DIR = Path(folder) / "pdfs", Path(folder) / "db"
+            store.forget()
+            library.add_pdf(pdf.name, pdf.read_bytes())
+            yield
+        finally:
+            config.PDF_DIR, config.DB_DIR = real
+            store.forget()
+
+
+def robustness(k: int) -> dict[str, list[tuple[str, list]]]:
+    """Misspelt and long questions, and questions about a document added later."""
+    data = json.loads(ROBUSTNESS.read_text(encoding="utf-8"))
+    sets = {name: [q["question"] for q in group] for name, group in data["answerable"].items()}
+    sets |= {f"no answer: {name}": group for name, group in data["unanswerable"].items()}
+    found = {name: ask_all(group, k, "rerank") for name, group in sets.items() if "new_document" not in name}
+    with with_document(NEW_DOCUMENT):
+        found |= {name: ask_all(group, k, "rerank") for name, group in sets.items() if "new_document" in name}
+    return found
+
+
+def show_refusals(k: int) -> None:
+    """The scores of all the questions that aren't in questions.json."""
+    for path in (CALIBRATION, CONFIRMATION, ROBUSTNESS):
+        if path == ROBUSTNESS:
+            groups = robustness(k)
+        else:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            groups = {name: ask_all([q["question"] for q in data[name]], k, "rerank") for name in ("answerable", "czech_answerable")}
+            groups |= {f"no answer: {name}": ask_all(group, k, "rerank") for name, group in data["unanswerable"].items()}
+        print(f"\n{path.name}\n")
+        for name, group in groups.items():
+            print(name)
+            for score, question, back in sorted((best_score(hits), q, held_back([(q, hits)])) for q, hits in group):
+                print(f"  {score:7.2f}  {'held back' if back else '         '}  {question}")
+        print(f"\n{refusal_report(groups)}")
 
 
 def check_answers(data: dict, k: int) -> int:
@@ -114,7 +182,7 @@ def check_answers(data: dict, k: int) -> int:
         answer = ask(question, k)
         ok = answer.text == config.NOT_FOUND
         failures += not ok
-        how = "ANSWERED" if not ok else "refused by the LLM" if answer.used_llm else "refused by the similarity threshold"
+        how = "ANSWERED" if not ok else "refused by the LLM" if answer.used_llm else "held back"
         print(f"  {'PASS' if ok else 'FAIL'}  {question}\n        {how}")
     return failures
 
@@ -126,10 +194,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mode", choices=MODES, default=None, help="evaluate one search mode (default: all)")
     parser.add_argument("--llm", action="store_true", help="also generate and check answers (uses the API key)")
     parser.add_argument("-k", type=int, default=config.TOP_K, help=f"excerpts to retrieve (default {config.TOP_K})")
+    parser.add_argument("--refusals", action="store_true", help="show which of the other questions are held back, and exit")
     parser.add_argument("--markdown", type=Path, help="append the result tables to this file")
     args = parser.parse_args(argv)
     if args.k < 1:
         parser.error("-k must be at least 1")
+
+    if args.refusals:
+        show_refusals(args.k)
+        return 0
 
     from rag.store import search
 
@@ -146,7 +219,6 @@ def main(argv: list[str] | None = None) -> int:
     ranks: dict[str, list[int | None]] = {}
     scores: dict[str, dict[str, float]] = {}
     seconds: dict[str, float] = {}
-    similarities: dict[str, list[float]] = {}
     search("warm up", args.k, modes[-1])  # load the models, so that they don't count as search time
     for mode in modes:
         start = time.perf_counter()
@@ -155,7 +227,6 @@ def main(argv: list[str] | None = None) -> int:
         ranks[mode] = [page_rank(hits, q["answers"]) for hits, q in zip(results, questions)]
         passages = [passage_rank(hits, q["answers"]) for hits, q in zip(results, questions)]
         scores[mode] = score(ranks[mode], passages)
-        similarities["answerable"] = [best_similarity(hits) for hits in results]  # of the last mode
 
     print(f"Rank of the first excerpt from a page with the answer (top {args.k}, - = not found)\n")
     print("  " + "  ".join(f"{m:>6}" for m in modes))
@@ -167,13 +238,16 @@ def main(argv: list[str] | None = None) -> int:
 
     # ----- questions they can't, and questions in Czech: with the default mode, like the app
     mode = modes[-1]
-    for name, group in data["unanswerable"].items():
-        similarities[name] = [best_similarity(search(q, args.k, mode)) for q in group]
-    report.append(similarity_report({name.replace("_", " "): values for name, values in similarities.items()}))
-    print(f"Similarity threshold ({mode} search)\n\n{report[1]}\n")
+    found = {"answerable": [(q["question"], hits) for q, hits in zip(questions, results)]}  # of the last mode
+    found["czech"] = ask_all([q["question"] for q in data["czech"]], args.k, mode)
+    found |= {name: ask_all(group, args.k, mode) for name, group in data["unanswerable"].items()}
+    if mode == "rerank":
+        found |= robustness(args.k)
+    report.append(refusal_report(found))
+    print(f"Held back without asking the LLM ({mode} search)\n\n{report[1]}\n")
 
     answers = {q["question"]: q["answers"] for q in questions}
-    czech = [page_rank(search(q["question"], args.k, mode), answers[q["translates"]]) for q in data["czech"]]
+    czech = [page_rank(hits, answers[q["translates"]]) for (_, hits), q in zip(found["czech"], data["czech"])]
     rank_of = dict(zip(answers, ranks[mode]))
     english = [rank_of[q["translates"]] for q in data["czech"]]
     report.append(
@@ -186,13 +260,12 @@ def main(argv: list[str] | None = None) -> int:
     failures = []
     if gated:
         failures = [f"{m}: {problem}" for m in modes for problem in below(scores[m], thresholds["modes"][m])]
-        limit = thresholds["similarity_threshold"]
-        wrong, most = sum(v < config.MIN_SIMILARITY for v in similarities["answerable"]), limit["max_answerable_refused"]
-        if wrong > most:
-            failures.append(f"the similarity threshold refuses {wrong} answerable questions, at most {most} allowed")
-        right, least = sum(v < config.MIN_SIMILARITY for v in similarities["off_topic"]), limit["min_off_topic_refused"]
-        if right < least:
-            failures.append(f"the similarity threshold refuses {right} off-topic questions, needs at least {least}")
+        for name, allowed in thresholds["refused"][mode].items():
+            n = held_back(found[name])
+            if n > allowed.get("max", n):
+                failures.append(f"{mode}: holds back {n} {name} questions, at most {allowed['max']} allowed")
+            if n < allowed.get("min", n):
+                failures.append(f"{mode}: holds back {n} {name} questions, needs at least {allowed['min']}")
         verdict = "Quality gate FAILED:\n" + "\n".join(f"- {f}" for f in failures) if failures else "Quality gate passed."
     else:
         verdict = f"Quality gate not checked: the thresholds are for the top {thresholds['k']}, this run used {args.k}."
