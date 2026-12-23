@@ -10,19 +10,23 @@ For questions the documents can answer, each mode is scored on the top-k excerpt
   passage@k      stricter: does an excerpt contain the very words that answer the question?
                  (the right page has several excerpts, and only some of them help the LLM)
 
-It also counts the questions refused without asking the LLM, because the best excerpt
-is not good enough (config.MIN_RERANK_SCORE and MIN_SIMILARITY, see rag.answer.is_covered).
-Refusing a question the documents answer is the worse mistake: nothing can repair it.
+It also counts the questions held back without asking the LLM, because even the best excerpt
+scores like nonsense (config.MIN_RERANK_SCORE and MIN_SIMILARITY, see rag.answer). Doing that to
+a question the documents answer is the worse mistake; eval/robustness.json has questions in the
+forms that provoke it.
 
-    python evaluate.py --calibrate      # how MIN_RERANK_SCORE was chosen, and its mistakes on other questions
+    python evaluate.py --refusals       # the scores of the questions in the other files of eval/
 
 Exits with status 1 if a score is below eval/thresholds.json, so it can guard changes in CI.
 """
 
 import argparse
 import json
+import shutil
 import sys
+import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from rag import config
@@ -30,9 +34,10 @@ from rag import config
 QUESTIONS = Path(__file__).parent / "eval" / "questions.json"
 CALIBRATION = Path(__file__).parent / "eval" / "calibration.json"
 CONFIRMATION = Path(__file__).parent / "eval" / "confirmation.json"
+ROBUSTNESS = Path(__file__).parent / "eval" / "robustness.json"
+NEW_DOCUMENT = Path(__file__).parent / "eval" / "documents" / "cycling-club.pdf"
 THRESHOLDS = Path(__file__).parent / "eval" / "thresholds.json"
 MODES = ("vector", "hybrid", "rerank")
-REFUSED_COST = 10  # refusing an answerable question, compared with letting one without an answer through
 
 
 # ---------- metrics ----------
@@ -69,18 +74,6 @@ def below(scores: dict[str, float], minimums: dict[str, float]) -> list[str]:
     return [f"{name} is {scores[name]:.3f}, needs at least {low:.3f}" for name, low in minimums.items() if scores[name] < low]
 
 
-def choose_limit(answerable: list[float], unanswerable: list[float]) -> float:
-    """The refusal limit with the lowest cost, halfway between two neighbouring scores.
-    If two cost the same, the lower one, which refuses less."""
-    scores = sorted({*answerable, *unanswerable})
-    candidates = [scores[0] - 1] + [(a + b) / 2 for a, b in zip(scores, scores[1:])]
-
-    def cost(limit: float) -> int:
-        return REFUSED_COST * sum(s < limit for s in answerable) + sum(s >= limit for s in unanswerable)
-
-    return min(candidates, key=lambda limit: (cost(limit), limit))
-
-
 # ---------- report ----------
 
 
@@ -105,41 +98,63 @@ def best_score(hits: list) -> float:
     return max((h.similarity if h.relevance is None else h.relevance for h in hits), default=0.0)
 
 
-def refusals(group: list[tuple[str, list]]) -> int:
-    from rag.answer import is_covered
+def held_back(group: list[tuple[str, list]]) -> int:
+    from rag.answer import reason_to_hold_back
 
-    return sum(not is_covered(question, hits) for question, hits in group)
+    return sum(reason_to_hold_back(question, hits) is not None for question, hits in group)
 
 
 def refusal_report(groups: dict[str, list[tuple[str, list]]]) -> str:
-    lines = ["| Questions | refused | best score, min to max |", "| --- | --- | --- |"]
+    lines = ["| Questions | held back | best score, min to max |", "| --- | --- | --- |"]
     for name, group in groups.items():
         scores = [best_score(hits) for _, hits in group]
-        lines.append(f"| {name.replace('_', ' ')} | {refusals(group)}/{len(group)} | {min(scores):.2f} to {max(scores):.2f} |")
+        lines.append(f"| {name.replace('_', ' ')} | {held_back(group)}/{len(group)} | {min(scores):.2f} to {max(scores):.2f} |")
     return "\n".join(lines)
 
 
-def calibrate(k: int) -> None:
-    """Choose MIN_RERANK_SCORE on one set of questions and show the mistakes it makes on another.
-    Neither is questions.json, which the gate uses."""
-    from rag.answer import looks_english
+@contextmanager
+def with_document(pdf: Path):
+    """Search a copy of the index to which `pdf` has been added, as if it had been uploaded."""
+    from rag import library, store
 
-    for path in (CALIBRATION, CONFIRMATION):
-        data = json.loads(path.read_text(encoding="utf-8"))
-        groups = {name: ask_all([q["question"] for q in data[name]], k, "rerank") for name in ("answerable", "czech_answerable")}
-        groups |= {f"no answer, {name}": ask_all(group, k, "rerank") for name, group in data["unanswerable"].items()}
+    real = config.PDF_DIR, config.DB_DIR
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        shutil.copytree(config.DB_DIR, Path(folder) / "db")
+        try:
+            config.PDF_DIR, config.DB_DIR = Path(folder) / "pdfs", Path(folder) / "db"
+            store.forget()
+            library.add_pdf(pdf.name, pdf.read_bytes())
+            yield
+        finally:
+            config.PDF_DIR, config.DB_DIR = real
+            store.forget()
+
+
+def robustness(k: int) -> dict[str, list[tuple[str, list]]]:
+    """Misspelt and long questions, and questions about a document added later."""
+    data = json.loads(ROBUSTNESS.read_text(encoding="utf-8"))
+    sets = {name: [q["question"] for q in group] for name, group in data["answerable"].items()}
+    sets |= {f"no answer: {name}": group for name, group in data["unanswerable"].items()}
+    found = {name: ask_all(group, k, "rerank") for name, group in sets.items() if "new_document" not in name}
+    with with_document(NEW_DOCUMENT):
+        found |= {name: ask_all(group, k, "rerank") for name, group in sets.items() if "new_document" in name}
+    return found
+
+
+def show_refusals(k: int) -> None:
+    """The scores of all the questions that aren't in questions.json."""
+    for path in (CALIBRATION, CONFIRMATION, ROBUSTNESS):
+        if path == ROBUSTNESS:
+            groups = robustness(k)
+        else:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            groups = {name: ask_all([q["question"] for q in data[name]], k, "rerank") for name in ("answerable", "czech_answerable")}
+            groups |= {f"no answer: {name}": ask_all(group, k, "rerank") for name, group in data["unanswerable"].items()}
         print(f"\n{path.name}\n")
         for name, group in groups.items():
             print(name)
-            for score, question in sorted((best_score(hits), q) for q, hits in group):
-                print(f"  {score:7.2f}  {question}" + ("" if looks_english(question) else "  (not judged by the reranker)"))
-        if path == CALIBRATION:
-            english = {name: [best_score(hits) for q, hits in group if looks_english(q)] for name, group in groups.items()}
-            limit = choose_limit(
-                [s for name, scores in english.items() if "no answer" not in name for s in scores],
-                [s for name, scores in english.items() if "no answer" in name for s in scores],
-            )
-            print(f"\nThe limit with the lowest cost is {limit:.2f}; MIN_RERANK_SCORE is {config.MIN_RERANK_SCORE}")
+            for score, question, back in sorted((best_score(hits), q, held_back([(q, hits)])) for q, hits in group):
+                print(f"  {score:7.2f}  {'held back' if back else '         '}  {question}")
         print(f"\n{refusal_report(groups)}")
 
 
@@ -167,7 +182,7 @@ def check_answers(data: dict, k: int) -> int:
         answer = ask(question, k)
         ok = answer.text == config.NOT_FOUND
         failures += not ok
-        how = "ANSWERED" if not ok else "refused by the LLM" if answer.used_llm else "refused without asking the LLM"
+        how = "ANSWERED" if not ok else "refused by the LLM" if answer.used_llm else "held back"
         print(f"  {'PASS' if ok else 'FAIL'}  {question}\n        {how}")
     return failures
 
@@ -179,14 +194,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mode", choices=MODES, default=None, help="evaluate one search mode (default: all)")
     parser.add_argument("--llm", action="store_true", help="also generate and check answers (uses the API key)")
     parser.add_argument("-k", type=int, default=config.TOP_K, help=f"excerpts to retrieve (default {config.TOP_K})")
-    parser.add_argument("--calibrate", action="store_true", help="choose MIN_RERANK_SCORE, show its mistakes on other questions, and exit")
+    parser.add_argument("--refusals", action="store_true", help="show which of the other questions are held back, and exit")
     parser.add_argument("--markdown", type=Path, help="append the result tables to this file")
     args = parser.parse_args(argv)
     if args.k < 1:
         parser.error("-k must be at least 1")
 
-    if args.calibrate:
-        calibrate(args.k)
+    if args.refusals:
+        show_refusals(args.k)
         return 0
 
     from rag.store import search
@@ -226,8 +241,10 @@ def main(argv: list[str] | None = None) -> int:
     found = {"answerable": [(q["question"], hits) for q, hits in zip(questions, results)]}  # of the last mode
     found["czech"] = ask_all([q["question"] for q in data["czech"]], args.k, mode)
     found |= {name: ask_all(group, args.k, mode) for name, group in data["unanswerable"].items()}
+    if mode == "rerank":
+        found |= robustness(args.k)
     report.append(refusal_report(found))
-    print(f"Refused without asking the LLM ({mode} search)\n\n{report[1]}\n")
+    print(f"Held back without asking the LLM ({mode} search)\n\n{report[1]}\n")
 
     answers = {q["question"]: q["answers"] for q in questions}
     czech = [page_rank(hits, answers[q["translates"]]) for (_, hits), q in zip(found["czech"], data["czech"])]
@@ -244,11 +261,11 @@ def main(argv: list[str] | None = None) -> int:
     if gated:
         failures = [f"{m}: {problem}" for m in modes for problem in below(scores[m], thresholds["modes"][m])]
         for name, allowed in thresholds["refused"][mode].items():
-            n = refusals(found[name])
+            n = held_back(found[name])
             if n > allowed.get("max", n):
-                failures.append(f"{mode}: refuses {n} {name} questions, at most {allowed['max']} allowed")
+                failures.append(f"{mode}: holds back {n} {name} questions, at most {allowed['max']} allowed")
             if n < allowed.get("min", n):
-                failures.append(f"{mode}: refuses {n} {name} questions, needs at least {allowed['min']}")
+                failures.append(f"{mode}: holds back {n} {name} questions, needs at least {allowed['min']}")
         verdict = "Quality gate FAILED:\n" + "\n".join(f"- {f}" for f in failures) if failures else "Quality gate passed."
     else:
         verdict = f"Quality gate not checked: the thresholds are for the top {thresholds['k']}, this run used {args.k}."

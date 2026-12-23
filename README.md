@@ -66,7 +66,7 @@ python ask.py "What are the four functions of the AI RMF Core?"
 The four functions of the AI RMF Core are GOVERN, MAP, MEASURE, and MANAGE [nist-ai-rmf.pdf, p. 25].
 ```
 
-CLI, interactive mode: `python ask.py`. Add `--show-context` to see the retrieved chunks and their scores, `-k 8` to retrieve more chunks.
+CLI, interactive mode: `python ask.py`. Add `--show-context` to see the retrieved chunks and their scores, `-k 8` to retrieve more chunks, `--ask-anyway` to ask the LLM even if no excerpt seems to be about the question.
 
 Web UI:
 
@@ -105,7 +105,7 @@ Questions that are **not** answered by the corpus:
 | Question | Expected answer | Handled by |
 | --- | --- | --- |
 | What is the capital of Australia? | I don't know based on the provided documents. | reranker's score (no LLM call) |
-| Who won the 2022 FIFA World Cup? | I don't know based on the provided documents. | reranker's score (no LLM call) |
+| Who won the 2022 FIFA World Cup? | I don't know based on the provided documents. | LLM instructions |
 | How many GPUs were used to train GPT-4? | I don't know based on the provided documents. | LLM instructions (Self-RAG mentions GPT-4, but not this) |
 
 ## How it works
@@ -124,7 +124,7 @@ Questions that are **not** answered by the corpus:
 
 **Generation** ([rag/answer.py](rag/answer.py))
 - Each chunk goes into the prompt with a header like `### Excerpt 2 [self-rag.pdf, p. 1]`. The system prompt tells the model to use only those excerpts, end every factual sentence with a citation copied from a header, and reply with the exact "I don't know..." sentence when the excerpts don't contain the answer.
-- "I don't know" has two layers. If even the best excerpt isn't good enough, the LLM isn't called at all: for a question in English the reranker's score has to reach `MIN_RERANK_SCORE` (-2.32), for other questions, and without the reranker, the similarity has to reach `MIN_SIMILARITY` (0.5). [How the limit was chosen](#questions-without-an-answer-in-the-pdfs). Otherwise the LLM decides based on the prompt rules.
+- "I don't know" has two layers. If even the best excerpt looks like nonsense, the LLM isn't called: for a question in English the reranker's score has to reach `MIN_RERANK_SCORE` (-9.3), for other questions, and without the reranker, the similarity has to reach `MIN_SIMILARITY` (0.5). That check can be wrong, so the app says why and can [ask anyway](#questions-without-an-answer-in-the-pdfs). Otherwise the LLM decides based on the prompt rules.
 - Citations in the answer are checked against the retrieved chunks; a citation that wasn't retrieved (hallucinated) is shown as a warning.
 
 ## Use it from an AI agent (MCP)
@@ -135,7 +135,7 @@ Questions that are **not** answered by the corpus:
 | --- | --- |
 | `list_documents` | indexed files and their chunk counts |
 | `search_documents(query, k)` | the most relevant excerpts with `[file, p. N]` citations, similarity and the reranker's score. No API key needed: the agent reads the excerpts and answers itself. |
-| `ask_documents(question, k)` | a grounded answer with citations, the citation check and the excerpts it was based on, or "I don't know" |
+| `ask_documents(question, k, ask_anyway)` | a grounded answer with citations, the citation check and the excerpts it was based on, or "I don't know". If the LLM wasn't asked, `held_back` says why, and `ask_anyway` asks it. |
 
 All three are marked read-only. Register the server with **Claude Code**:
 
@@ -165,7 +165,7 @@ Run `python ingest.py` first. The server notices when documents are added, remov
 ```bash
 python evaluate.py                 # compare all search modes, exit 1 if one is below the thresholds
 python evaluate.py --mode vector   # one search mode
-python evaluate.py --calibrate     # how the limit for refusing a question was chosen
+python evaluate.py --refusals      # which of the other questions are held back without asking the LLM
 python evaluate.py --llm           # also generate answers and check them (uses your API key)
 ```
 
@@ -201,29 +201,32 @@ It does find Czech questions better, but in the default mode only two more of tw
 
 ### Questions without an answer in the PDFs
 
-Search always returns something, so the app has to decide whether the best excerpt is good enough to ask the LLM at all. Two mistakes are possible. Refusing a question the documents do answer is the worse one, because nothing can repair it. A question let through by mistake costs one LLM call, and the LLM can still say "I don't know".
+Search always returns something, so the app has to decide whether the best excerpt is good enough to ask the LLM at all. Two mistakes are possible. Holding back a question the documents do answer is the worse one. A question let through by mistake costs one LLM call, and the LLM can still say "I don't know". So a question is held back only when the reranker scores even its best excerpt like nonsense (below `MIN_RERANK_SCORE`, -9.3 on a scale from about -11 to 11), and never for good: the app says why and offers to ask anyway.
 
-The final check, on the 58 + 14 + 8 questions of `questions.json`:
-
-| Questions | Refused by similarity (before) | Refused now |
+| Questions | Held back by similarity (before) | Held back now |
 | --- | --- | --- |
-| 58 answerable | 0 | **0** |
-| 6 off topic ("Who wrote Hamlet?") | 2 | **6** |
-| 8 near the topic ("How many GPUs were used to train GPT-4?") | 0 | **3** |
+| 58 answerable (`questions.json`) | 0 | 0 |
 | 8 answerable, in Czech | 2 | 2 |
+| 6 off topic ("Who wrote Hamlet?") | 2 | 4 |
+| 8 near the topic ("How many GPUs were used to train GPT-4?") | 0 | 0 |
+| 16 answerable, misspelt ([`robustness.json`](eval/robustness.json)) | not measured | **1** |
+| 8 answerable, long | not measured | 0 |
+| 16 answerable, about a document added later | not measured | **1** |
+| 16 without an answer, misspelt, long or about the new document | not measured | 5 |
 
-The limit was chosen on other questions than it was checked on, and all of them were committed before anything was measured on them:
+So this check saves some pointless LLM calls and no more. Most questions without an answer still depend on the LLM saying "I don't know". The two answerable ones it holds back are "Is the framwork volunatry?" and "How many people must be there for a valid vote?".
 
-1. [`calibration.json`](eval/calibration.json) has 80 questions for choosing the limit. The rule was fixed in advance: refusing an answerable question costs 10, letting one without an answer through costs 1, and the limit with the lowest cost wins.
-2. **That failed at first.** One limit for all questions came out at -10.04, and in the final check it refused 2 of 14, no better than the similarity. The reranker only reads English: it scores a good excerpt for a Czech question down to -11, like nonsense.
-3. So the limit now applies only to questions recognised as English, and the same rule gives -2.32. Other questions keep the similarity limit, which is why nothing changed for Czech.
-4. The final check had been seen once by then, so the new limit got 48 fresh questions, [`confirmation.json`](eval/confirmation.json). It refused 0 of 24 answerable ones, 8 of 8 off topic and 4 of 10 near the topic.
+It took three attempts, each on questions committed before anything was measured on them:
 
-What this doesn't solve: questions near the topic still mostly depend on the LLM (7 of 18 refused in the two checks). And the margin is thin. The lowest answerable question of the final check scored -2.18, so with other documents a question will now and then be refused wrongly; lower `MIN_RERANK_SCORE` if that happens. The whole story is in [the plan](docs/plans/2026-12-22-refuse-and-upload.md).
+1. One limit for all questions, chosen on [`calibration.json`](eval/calibration.json), refused 2 of the 14 unanswerable questions, no better than the similarity. The reranker only reads English and scores a good excerpt for a Czech question down to -11. Since then the limit applies only to questions recognised as English; others keep the similarity limit.
+2. The limit for English, -2.32, refused 9 of 14 and no answerable question, also not on 24 fresh ones ([`confirmation.json`](eval/confirmation.json)). It looked good because all those questions were short, correctly spelt and about the sample PDFs. An independent test found that one typo is enough to be refused. On `robustness.json` that limit would have refused 16 of 40 answerable questions.
+3. Hence today's limit, one point below the lowest score any answerable English question had had by then (-8.27). `robustness.json` was written afterwards to check it, and the limit wasn't changed again.
+
+`python evaluate.py --refusals` prints the score of every question in the other files. The whole story is in [the plan](docs/plans/2026-12-22-refuse-and-upload.md).
 
 ### How the questions were checked
 
-Every expected page in the three question files comes with a quote that answers the question. [`tests/test_questions.py`](tests/test_questions.py) looks each quote up in the text of the PDF, and fails if it isn't on that page or if another page has the same quote and isn't listed. Doing this corrected two mistakes in this README: a page that doesn't contain the answer, and a correct page listed as wrong.
+Every expected page in the question files comes with a quote that answers the question. [`tests/test_questions.py`](tests/test_questions.py) looks each quote up in the text of the PDF, and fails if it isn't on that page or if another page has the same quote and isn't listed. Doing this corrected two mistakes in this README: a page that doesn't contain the answer, and a correct page listed as wrong.
 
 The questions of `questions.json` were written from the PDFs and committed before the first search was run on them, and none was changed or dropped afterwards. They were written by the same author as the thresholds and cover four documents, so they show whether a change makes *this* search better or worse. They are not a general benchmark, and one question is 1.7 percentage points.
 
@@ -237,7 +240,7 @@ The questions of `questions.json` were written from the PDFs and committed befor
 | `hybrid` | 0.81 | 0.65 | 0.72 |
 | `rerank` | 0.86 | 0.78 | 0.81 |
 
-That is about two questions below the measured result: enough for rounding differences between processors, not for a real drop. The build also fails if any answerable question is refused without asking the LLM, more than 2 of the 8 Czech ones, fewer than 5 of the 6 off topic, or fewer than 2 of the 8 near the topic. Package versions ([`constraints.txt`](constraints.txt)) and both model versions ([`rag/config.py`](rag/config.py)) are fixed, so a result only changes when this repo does. The rank of every question was the same on a Windows laptop and on the Linux runner. The job takes three to five minutes, about half of it the evaluation; it uses the CPU-only torch (210 MB) and caches packages and models.
+That is about two questions below the measured result: enough for rounding differences between processors, not for a real drop. The build also fails if any of the 58 answerable questions is held back without asking the LLM, more than 2 of the 8 Czech ones, 1 of the 16 misspelt, 1 of the 16 about a new document or any long one, or if fewer than 3 of the 6 off topic are. Package versions ([`constraints.txt`](constraints.txt)) and both model versions ([`rag/config.py`](rag/config.py)) are fixed, so a result only changes when this repo does. The rank of every question was the same on a Windows laptop and on the Linux runner. The job takes three to five minutes, about half of it the evaluation; it uses the CPU-only torch (210 MB) and caches packages and models.
 
 Broken on purpose, the gate reacts as it should: keyword search that finds nothing gives hybrid 46/58 and fails, a reranker with constant scores gives 20/58 and fails.
 
@@ -264,7 +267,8 @@ app.py             web UI:            streamlit run app.py
 mcp_server.py      MCP server:        python mcp_server.py (started by the AI client)
 evaluate.py        quality check:     python evaluate.py [--mode vector|hybrid|rerank] [--llm]
 eval/questions.json  evaluation questions with expected pages and quotes
-eval/calibration.json, eval/confirmation.json  questions for choosing and confirming the refusal limit
+eval/calibration.json, confirmation.json, robustness.json  questions for the refusal limit
+eval/documents/    the document that robustness.json asks about
 eval/thresholds.json minimum scores for CI
 tests/             unit tests + an MCP client test:   pytest
 rag/config.py      settings (paths, models, chunk size, top-k, search mode, refusal limits)

@@ -44,11 +44,12 @@ RERANK_MODEL = os.getenv("RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
 RERANK_REVISION = os.getenv("RERANK_REVISION") or (
     "233902d25c440f23af6f7d6e94d2946bac0bee0a" if RERANK_MODEL == "cross-encoder/ms-marco-MiniLM-L-6-v2" else None
 )
-# When even the best excerpt isn't good enough, the answer is "I don't know" without asking the
-# LLM (rag.answer.is_covered). English questions in rerank mode need this reranker score. It was
-# chosen with `python evaluate.py --calibrate` and belongs to the default reranker; another one
-# doesn't get a limit unless you set MIN_RERANK_SCORE.
-_rerank_limit = os.getenv("MIN_RERANK_SCORE") or ("-2.32" if RERANK_MODEL == "cross-encoder/ms-marco-MiniLM-L-6-v2" else "")
+# When even the best excerpt looks like nonsense, the question is held back: the answer is "I don't
+# know" without asking the LLM, and the user can ask it anyway (rag.answer.ask). English questions
+# in rerank mode need this reranker score. It is a point below the lowest one an answerable question
+# had when it was chosen (docs/plans/2026-12-22-refuse-and-upload.md) and belongs to the default
+# reranker; another one doesn't get a limit unless you set MIN_RERANK_SCORE.
+_rerank_limit = os.getenv("MIN_RERANK_SCORE") or ("-9.3" if RERANK_MODEL == "cross-encoder/ms-marco-MiniLM-L-6-v2" else "")
 MIN_RERANK_SCORE = float(_rerank_limit) if _rerank_limit else None
 # All other questions need this cosine similarity, a much weaker sign.
 MIN_SIMILARITY = float(os.getenv("MIN_SIMILARITY", 0.5))

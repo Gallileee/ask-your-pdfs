@@ -50,6 +50,7 @@ class GroundedAnswer(TypedDict):
     citations: list[str]
     unsupported_citations: list[str]
     answered_from_documents: bool
+    held_back: str | None
     excerpts: list[Excerpt]
 
 
@@ -80,27 +81,30 @@ def list_documents() -> list[Document]:
 def search_documents(query: str, k: int = config.TOP_K) -> list[Excerpt]:
     """Find the k excerpts most relevant to `query` (hybrid keyword + semantic search,
     re-ranked). Each excerpt has a citation like [file.pdf, p. 3] to quote in answers.
-    `relevance` is the re-ranker's score, about -11 to 11. If the best one is below
-    about -2.3 for a question in English, the documents probably don't cover the topic. For other
-    languages it means nothing: go by the text, and by a similarity below 0.5."""
+    `relevance` is the re-ranker's score, about -11 to 11. For a question in English,
+    a best score below about -2 is a hint that the documents may not cover the topic, and below -9
+    a strong one; typos lower it too. For other languages it means nothing. Go by the text."""
     from rag.store import search
 
     return [_excerpt(h) for h in search(query, max(1, min(k, 20)))]
 
 
 @server.tool(annotations=READ_ONLY)
-def ask_documents(question: str, k: int = config.TOP_K) -> GroundedAnswer:
+def ask_documents(question: str, k: int = config.TOP_K, ask_anyway: bool = False) -> GroundedAnswer:
     """Answer `question` using only the indexed PDFs. Every factual sentence ends with a
     [file, p. N] citation; if the documents don't contain the answer, the answer is
-    "I don't know based on the provided documents.". Calls the configured LLM."""
+    "I don't know based on the provided documents.". Calls the configured LLM, unless no excerpt
+    seems to be about the question: then `held_back` says why. That check can be wrong. Look at
+    the excerpts, correct the spelling, or set `ask_anyway` to ask the LLM all the same."""
     from rag.answer import ask
 
-    result = ask(question, max(1, min(k, 20)))
+    result = ask(question, max(1, min(k, 20)), ask_anyway)
     return GroundedAnswer(
         answer=result.text,
         citations=result.citations,
         unsupported_citations=result.unsupported_citations,
         answered_from_documents=result.text != config.NOT_FOUND,
+        held_back=result.held_back,
         excerpts=[_excerpt(h) for h in result.hits],
     )
 

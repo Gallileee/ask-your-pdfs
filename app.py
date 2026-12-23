@@ -8,7 +8,7 @@ import re
 import streamlit as st
 
 from rag import config
-from rag.answer import ask
+from rag.answer import Answer, ask
 from rag.library import Document, Rejected, add_pdf, list_documents, remove_pdf
 from rag.llm import pick_provider
 
@@ -37,20 +37,33 @@ def ask_tab(documents: list[Document]) -> None:
         question = st.text_input("Question", placeholder="What are the four functions of the AI RMF Core?")
         k = st.slider("Excerpts to retrieve", 1, 15, min(max(config.TOP_K, 1), 15))
         submitted = st.form_submit_button("Ask", type="primary", disabled=not indexed)
-    if not submitted or not question.strip():
-        return
+    if submitted and question.strip():
+        get_answer(question.strip(), k)
+    # Kept in the session, so that a click elsewhere neither loses the answer nor pays for it again.
+    if error := st.session_state.get("error"):
+        st.error(plain(error))
+    if result := st.session_state.get("answer"):
+        show_answer(result)
 
+
+def get_answer(question: str, k: int, ask_anyway: bool = False) -> None:
+    st.session_state.update(answer=None, error=None, asked=(question, k))
     try:
         with st.spinner("Searching and answering..."):
-            result = ask(question.strip(), k)
+            st.session_state.answer = ask(question, k, ask_anyway)
     except SystemExit as e:  # how the command line reports a missing API key or an empty index
-        st.error(plain(str(e)))
-        return
+        st.session_state.error = str(e)
+
+
+def show_answer(result: Answer) -> None:
     # An uploaded PDF can talk the model into writing an image whose address leaks the conversation,
     # and the browser would load it without a click. Answers have no images, so show them as text.
     st.markdown(result.text.replace("![", "!\\["))
-    if not result.used_llm:
-        st.caption("No excerpt is close enough to the question, so the language model wasn't asked.")
+    if result.held_back:
+        st.caption(plain(f"The language model wasn't asked: {result.held_back}. This can be wrong, a typo is enough."))
+        if st.button("Ask it anyway"):
+            get_answer(*st.session_state.asked, ask_anyway=True)
+            st.rerun()
     if result.unsupported_citations:
         st.warning("Citations not among the retrieved excerpts: " + plain(", ".join(result.unsupported_citations)))
     with st.expander(f"Retrieved excerpts ({len(result.hits)})"):

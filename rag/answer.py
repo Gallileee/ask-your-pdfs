@@ -26,6 +26,7 @@ class Answer:
     text: str
     hits: list[Hit]  # what was retrieved (and shown to the LLM, unless nothing was relevant)
     used_llm: bool
+    held_back: str | None = None  # why the LLM wasn't asked; ask(..., ask_anyway=True) asks it
 
     @property
     def citations(self) -> list[str]:
@@ -54,22 +55,28 @@ def looks_english(question: str) -> bool:
     return all(c.isascii() for c in letters) and not ENGLISH_WORDS.isdisjoint(re.findall(r"[a-z]+", question.lower()))
 
 
-def is_covered(question: str, hits: list[Hit]) -> bool:
-    """Could the documents contain the answer? If not, the LLM isn't asked."""
-    if not hits:
-        return False
+def reason_to_hold_back(question: str, hits: list[Hit]) -> str | None:
+    """Why the documents probably don't cover the question, or None if the LLM should be asked."""
     # The reranker's score is the better sign: it has read the question and the excerpt together.
     # But it only reads English, and scores a good excerpt for a Czech question like nonsense.
     if config.MIN_RERANK_SCORE is not None and looks_english(question) and all(h.relevance is not None for h in hits):
-        return max(h.relevance for h in hits) >= config.MIN_RERANK_SCORE
-    # Hybrid ranking isn't sorted by similarity, so take the best excerpt, not the first.
-    return max(h.similarity for h in hits) >= config.MIN_SIMILARITY
+        name, best, limit = "relevance", max(h.relevance for h in hits), config.MIN_RERANK_SCORE
+    else:  # hybrid ranking isn't sorted by similarity, so take the best excerpt, not the first
+        name, best, limit = "similarity", max(h.similarity for h in hits), config.MIN_SIMILARITY
+    if best >= limit:
+        return None
+    return f"no excerpt seems to be about the question (the best {name} is {best:.2f}, the limit {limit:g})"
 
 
-def ask(question: str, k: int = config.TOP_K) -> Answer:
+def ask(question: str, k: int = config.TOP_K, ask_anyway: bool = False) -> Answer:
+    """`ask_anyway` asks the LLM even if the documents don't seem to cover the question: the check
+    can be wrong, for example about a misspelt question, so the user has the last word."""
     hits = search(question, k)
-    if not is_covered(question, hits):  # don't let the LLM guess
+    if not hits:
         return Answer(config.NOT_FOUND, hits, used_llm=False)
+    reason = None if ask_anyway else reason_to_hold_back(question, hits)
+    if reason:
+        return Answer(config.NOT_FOUND, hits, used_llm=False, held_back=reason)
 
     text = complete(SYSTEM_PROMPT, build_prompt(question, hits))
     if text.lower().startswith(config.NOT_FOUND.rstrip(".").lower()):

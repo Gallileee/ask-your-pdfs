@@ -90,13 +90,29 @@ def test_an_unexpected_error_is_shown_and_the_next_file_still_added(app, library
     assert [d.name for d in library.list_documents()] == ["b.pdf"]
 
 
-def test_a_refused_question_says_why(app, monkeypatch):
+def test_a_question_held_back_says_why_and_can_be_asked_anyway(app, monkeypatch):
     add(app, ("fox.pdf", FOX))
     monkeypatch.setattr(config, "MIN_SIMILARITY", 2.0)
-    app.text_input[0].set_value("Who wrote Hamlet?")
+    app.text_input[0].set_value("What does the foks do?")
     button(app, "Ask").click().run()
     assert config.NOT_FOUND in text(app.markdown)
-    assert "wasn't asked" in text(app.caption)
+    assert "wasn't asked: no excerpt seems to be about the question" in text(app.caption)
+
+    monkeypatch.setattr(rag.llm, "_call", lambda *a: "It jumps [fox.pdf, p. 1].")
+    button(app, "Ask it anyway").click().run()
+    assert "It jumps" in text(app.markdown)
+    assert "Ask it anyway" not in [b.label for b in app.button]
+
+
+def test_an_answer_stays_and_is_paid_for_once(app, monkeypatch):
+    add(app, ("fox.pdf", FOX))
+    calls = []
+    monkeypatch.setattr(rag.llm, "_call", lambda *a: calls.append(1) or "It jumps [fox.pdf, p. 1].")
+    app.text_input[0].set_value("What does the fox do?")
+    button(app, "Ask").click().run()
+    app.run()
+    assert "It jumps" in text(app.markdown)
+    assert len(calls) == 1
 
 
 def test_an_image_in_the_answer_is_not_loaded(app, monkeypatch):

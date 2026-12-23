@@ -63,6 +63,13 @@ def _client():
         return _opened[0]
 
 
+def forget() -> None:
+    """After config.DB_DIR has changed: open the index again at the next use."""
+    global _opened
+    _opened = None
+    _keyword_index.cache_clear()
+
+
 def get_collection():
     return _client().get_or_create_collection(config.COLLECTION, metadata={"hnsw:space": "cosine"})
 

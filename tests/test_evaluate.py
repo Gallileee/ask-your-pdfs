@@ -3,8 +3,10 @@
 import json
 
 import pytest
+from conftest import make_pdf
 
 import evaluate
+from rag import config, store
 from rag.store import Hit
 
 ANSWERS = [{"file": "a.pdf", "page": 3, "evidence": "the answer is 42"}]
@@ -82,6 +84,7 @@ def run(tmp_path, monkeypatch):
             return [hit(h.page, h.text, similarity=similarity) for h in GOOD]
 
         monkeypatch.setattr("rag.store.search", search)
+        monkeypatch.setattr(evaluate, "robustness", lambda k: {"misspelt": [("q", GOOD)], "no answer: long": [("u1", GOOD)]})
         return evaluate.main(list(argv))
 
     return _run
@@ -100,13 +103,13 @@ def test_one_broken_mode_fails_the_build(run, capsys, mode):
 
 def test_refusing_an_answerable_question_fails_the_build(run, capsys):
     assert run(similarity=0.4) == 1
-    assert "rerank: refuses 2 answerable questions, at most 0 allowed" in capsys.readouterr().out
+    assert "rerank: holds back 2 answerable questions, at most 0 allowed" in capsys.readouterr().out
 
 
 def test_refusing_too_little_fails_the_build(run, capsys, monkeypatch):
     monkeypatch.setitem(SIMILARITY, "u1", 0.7)
     assert run() == 1
-    assert "rerank: refuses 0 off_topic questions, needs at least 1" in capsys.readouterr().out
+    assert "rerank: holds back 0 off_topic questions, needs at least 1" in capsys.readouterr().out
 
 
 def test_a_mode_without_thresholds_is_an_error(run):
@@ -128,8 +131,18 @@ def test_markdown_table_is_appended(run, tmp_path):
     assert "| `rerank` | 2/2 | 2/2 | 1.00 | 2/2 |" in text
 
 
+def test_the_other_question_files_are_reported_without_the_gate(library, monkeypatch, capsys):
+    library.add_pdf("old.pdf", make_pdf("An older document about something else entirely."))
+    before = library.list_documents()
+    monkeypatch.setattr(config, "SEARCH_MODE", "hybrid")
+    monkeypatch.setattr("rag.store.search", lambda q, k, mode, real=store.search: real(q, k, "hybrid"))
+    assert evaluate.main(["--refusals"]) == 0
+    out = capsys.readouterr().out
+    assert "| new document |" in out and "Quality gate" not in out
+    assert library.list_documents() == before  # the document was added to a copy
+
+
 def test_llm_answers_are_checked_with_a_fake_llm(run, monkeypatch, capsys):
-    from rag import config
     from rag.answer import Answer
 
     QUESTIONS_WITH_FACTS = json.loads(json.dumps(QUESTIONS))

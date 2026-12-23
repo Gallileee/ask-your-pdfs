@@ -1,4 +1,4 @@
-"""When a question is refused without asking the LLM, and how the limit is chosen. No model needed."""
+"""When a question is held back without asking the LLM, and how to ask it anyway. No model needed."""
 
 import importlib
 import json
@@ -6,10 +6,11 @@ from pathlib import Path
 
 import pytest
 
+import ask
 import evaluate
 import rag.answer
 from rag import config
-from rag.answer import is_covered, looks_english
+from rag.answer import looks_english, reason_to_hold_back
 from rag.store import Hit
 
 ENGLISH, CZECH = "What is residual risk?", "Co je zbytkové riziko?"
@@ -26,7 +27,7 @@ def limits(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "question, hits, covered",
+    "question, hits, asked",
     [
         (ENGLISH, [hit(0.9, -3), hit(0.9, -5)], False),  # similar words, but the reranker says no
         (ENGLISH, [hit(0.1, -2.0)], True),  # exactly on the limit
@@ -35,24 +36,52 @@ def limits(monkeypatch):
         (CZECH, [hit(0.4, 5)], False),
         (ENGLISH, [hit(0.6)], True),  # vector and hybrid search have no reranker score
         (ENGLISH, [hit(0.4)], False),
-        (ENGLISH, [], False),
     ],
 )
-def test_is_covered(question, hits, covered):
-    assert is_covered(question, hits) is covered
+def test_which_questions_reach_the_llm(question, hits, asked):
+    assert (reason_to_hold_back(question, hits) is None) is asked
 
 
 def test_without_a_limit_for_the_reranker_the_similarity_decides(monkeypatch):
     monkeypatch.setattr(config, "MIN_RERANK_SCORE", None)
-    assert is_covered(ENGLISH, [hit(0.6, -11)])
-    assert not is_covered(ENGLISH, [hit(0.4, 11)])
+    assert reason_to_hold_back(ENGLISH, [hit(0.6, -11)]) is None
+    assert reason_to_hold_back(ENGLISH, [hit(0.4, 11)])
 
 
-def test_a_refused_question_never_reaches_the_llm(monkeypatch):
+def test_a_question_held_back_says_why_and_can_be_asked_anyway(monkeypatch):
+    calls = []
     monkeypatch.setattr(rag.answer, "search", lambda question, k: [hit(0.9, -8)])
-    monkeypatch.setattr(rag.answer, "complete", lambda *a: pytest.fail("the LLM was called"))
+    monkeypatch.setattr(rag.answer, "complete", lambda *a: calls.append(a) or "It is what remains [a.pdf, p. 1].")
     answer = rag.answer.ask(ENGLISH)
-    assert (answer.text, answer.used_llm, len(answer.hits)) == (config.NOT_FOUND, False, 1)
+    assert (answer.text, answer.used_llm, len(answer.hits), calls) == (config.NOT_FOUND, False, 1, [])
+    assert "the best relevance is -8.00, the limit -2" in answer.held_back
+
+    answer = rag.answer.ask(ENGLISH, ask_anyway=True)
+    assert (answer.text, answer.used_llm, answer.held_back) == ("It is what remains [a.pdf, p. 1].", True, None)
+
+
+def test_without_any_excerpt_there_is_nothing_to_ask_anyway(monkeypatch):
+    monkeypatch.setattr(rag.answer, "search", lambda question, k: [])
+    monkeypatch.setattr(rag.answer, "complete", lambda *a: pytest.fail("the LLM was called"))
+    answer = rag.answer.ask(ENGLISH, ask_anyway=True)
+    assert (answer.text, answer.held_back) == (config.NOT_FOUND, None)
+
+
+@pytest.mark.parametrize("reply, asked", [("y", [False, True]), ("", [False]), ("n", [False])])
+def test_the_command_line_offers_to_ask_anyway(monkeypatch, capsys, reply, asked):
+    seen, replies = [], iter(["What is resdual risk?", reply, ""])
+
+    def fake_ask(question, k, ask_anyway):
+        seen.append(ask_anyway)
+        return rag.answer.Answer("answer", [], ask_anyway, None if ask_anyway else "too far away")
+
+    monkeypatch.setattr(ask, "ask", fake_ask)
+    monkeypatch.setattr("builtins.input", lambda prompt: next(replies))
+    monkeypatch.setattr("sys.argv", ["ask.py"])
+    monkeypatch.setattr("sys.stdout.reconfigure", lambda **k: None, raising=False)
+    ask.main()
+    assert seen == asked
+    assert "The LLM wasn't asked: too far away." in capsys.readouterr().out
 
 
 def test_only_questions_surely_in_english_are_recognised():
@@ -81,16 +110,3 @@ def test_the_default_limit_belongs_to_the_default_reranker(monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(config)
-
-
-# ---------- choosing the limit ----------
-
-
-def test_the_limit_is_halfway_between_the_groups_when_they_are_apart():
-    assert evaluate.choose_limit([4.0, 6.0], [-10.0, 2.0]) == 3.0
-
-
-def test_an_answerable_question_outweighs_ten_others():
-    ten, eleven = [float(i) / 100 for i in range(10)], [float(i) / 100 for i in range(11)]
-    assert evaluate.choose_limit([-1.0, 5.0], ten) < -1.0  # as expensive: the lower limit
-    assert evaluate.choose_limit([-1.0, 5.0], eleven) == pytest.approx(2.55)  # cheaper to lose the one

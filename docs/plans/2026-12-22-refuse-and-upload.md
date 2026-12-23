@@ -60,6 +60,10 @@ long, and about a new document) before anything is measured on them:
   and can ask the LLM anyway. That also covers the questions held back by `MIN_SIMILARITY`.
 - The limit isn't changed after the measurement, whatever comes out.
 
+**Third result.** Of the 40 answerable questions, 2 are held back (1 misspelt, -11.17; 1 about the new
+document, -9.33); with -2.32 it would have been 16. Of the 16 others, 5 are held back. On the final
+check: 0 of 58, 2 of 8 in Czech, 4 of 6 off topic, 0 of 8 near the topic.
+
 ## 2. Documents in the web UI
 
 Acceptance: add, list and remove PDFs without the command line, with progress. Refused with a clear
