@@ -297,6 +297,7 @@ All are freely redistributable:
 
 - Scanned PDFs (images without a text layer) are skipped; they would need OCR. Empty, damaged and password-protected files are skipped too, with a message.
 - Questions work best in English; the embedding model and the keyword search are made for it.
+- Ask in the language of the document. In a test with a Czech PDF next to the four English ones, none of 12 English questions about it had one of its excerpts among the five.
 - Tables and figures come out of pypdf as flat text, so numbers inside charts are retrieved less reliably.
 - The limits for refusing a question belong to the default models and were measured on the four sample PDFs. With other models or very different documents, check the scores with `--show-context` and adjust `MIN_RERANK_SCORE` and `MIN_SIMILARITY`.
 
