@@ -43,6 +43,23 @@ only reads English. English questions with an answer scored -2.05 or more, but C
 0 of 4 in Czech, 8 of 8 off topic and 4 of 10 near the topic; on the final check 0 of 58, 2 of 8 (by
 `MIN_SIMILARITY`, as before), 6 of 6 and 3 of 8.
 
+**An independent test showed that -2.32 is wrong.** All questions above are correctly spelt, short and
+about the four samples. In other forms, answerable questions are refused although the answer is among
+the five excerpts: 2 of 20 fresh ones, most with a single typo ("What is resdual risk?", -4.89), long
+ones (-8.11), and 2 of 12 about a newly added document. The lowest scored -8.27. The rule was applied
+correctly to questions that were too tidy.
+
+**Third rule**, committed with `eval/robustness.json` (40 answerable and 16 other questions: misspelt,
+long, and about a new document) before anything is measured on them:
+
+- A score is a reason to hold a question back only when it is as low as nonsense: more than one point
+  below the lowest score any answerable English question has had so far. That is -8.27 - 1 = -9.3.
+  Between -9.3 and -2.32 the LLM decides, as it did before this change; it reads the excerpts and may
+  say "I don't know". The price is one LLM call.
+- No refusal is final. The web UI, the command line and the MCP server say why a question was held back
+  and can ask the LLM anyway. That also covers the questions held back by `MIN_SIMILARITY`.
+- The limit isn't changed after the measurement, whatever comes out.
+
 ## 2. Documents in the web UI
 
 Acceptance: add, list and remove PDFs without the command line, with progress. Refused with a clear
