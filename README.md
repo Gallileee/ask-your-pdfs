@@ -84,7 +84,7 @@ The *Documents* tab adds, lists and removes PDFs while the app runs, with progre
 
 - **Where the files are kept:** in `pdfs/` (`PDF_DIR`), their text and embeddings in `chroma_db/` (`DB_DIR`), on the computer that runs the app. Git ignores uploaded files. To answer a question, the excerpts found for it are sent to the LLM provider.
 - **What is refused, with the reason:** files over 20 MB, 300 pages or 3000 excerpts, files that aren't PDFs, damaged, password-protected or scanned ones, the same file again (whatever its name), and a name that is taken.
-- **Uploads are treated as hostile.** File names lose folders and special characters. The PDF is read in a separate process that is stopped after 120 seconds. Everything that can fail comes before the first change, and if the change itself fails, it is taken back. Uploads take turns, also with `ingest.py`.
+- **Uploads are treated as hostile.** File names lose folders and special characters. The PDF is read in a separate process that is stopped after 120 seconds. Everything that can fail comes before the first change, and if the change itself fails, it is taken back. If the program is killed in the middle, the document is taken out of the index the next time somebody looks, and adding the same file again repairs it. Uploads take turns, also with `ingest.py`, and searches wait for the moment in which the index changes.
 - **There is no login.** Whoever can open the app can add and delete documents, so [`.streamlit/config.toml`](.streamlit/config.toml) opens it only to this computer.
 
 ## Sample questions and expected citations

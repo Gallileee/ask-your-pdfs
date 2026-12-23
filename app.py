@@ -127,7 +127,7 @@ def documents_tab(documents: list[Document]) -> None:
         with st.container(border=True, horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
             details = f"{count(d.pages, 'page')}, {count(d.chunks, 'excerpt')}"
             if not d.chunks:
-                details = "not in the index yet, remove it and add it here"
+                details = "not in the index: add the same file here again to index it"
             size = "the file is gone" if d.size is None else megabytes(d.size)
             st.markdown(f"**{plain(d.name)}**  \n{details}, {size}")
             with st.popover("Remove"):

@@ -22,7 +22,7 @@ from filelock import Timeout
 
 from . import config
 from .pdf import Chunk
-from .store import add_chunks, embed, get_collection, index_lock, mark_changed
+from .store import add_chunks, embed, get_collection, index_change, index_lock, settle, tidy_up
 
 Progress = Callable[[float, str], None]  # share done (0 to 1), what is happening
 PART = ".part"  # suffix of files that aren't documents (yet, or any more)
@@ -60,6 +60,12 @@ def safe_name(name: str) -> str:
 
 
 def list_documents() -> list[Document]:
+    settle()
+    return _documents()
+
+
+def _documents() -> list[Document]:
+    # For callers that hold the lock themselves, where settle would wait for it in vain.
     chunks: dict[str, int] = defaultdict(int)
     pages: dict[str, set[int]] = defaultdict(set)
     for meta in get_collection().get(include=["metadatas"])["metadatas"]:
@@ -80,7 +86,8 @@ def add_pdf(name: str, data: bytes, progress: Progress = lambda share, text: Non
         raise Rejected("it is not a PDF")
 
     with _turn(progress):
-        _check_new(name, data)
+        known = _find_in_folder(name, data)
+        name = known.name if known else name
         progress(0.0, "Reading the PDF")
         with _part_file(data) as part:
             chunks = [Chunk(f"{name}:p{page}:c{i}", text, name, page) for i, (text, page) in enumerate(_read(part))]
@@ -88,7 +95,7 @@ def add_pdf(name: str, data: bytes, progress: Progress = lambda share, text: Non
             for i in range(0, len(chunks), 32):
                 progress(i / len(chunks), f"Indexing: {i} of {len(chunks)} excerpts")
                 vectors += embed([c.text for c in chunks[i : i + 32]])
-            _commit(name, part, chunks, vectors)
+            _commit(name, None if known else part, chunks, vectors)
     return Document(name, len({c.page for c in chunks}), len(chunks), len(data))
 
 
@@ -96,19 +103,19 @@ def remove_pdf(name: str) -> None:
     """Delete a document from the index and its file from the folder."""
     try:
         with index_lock(timeout=5):
-            if name not in {d.name for d in list_documents()}:  # also stops names like ../../x
+            tidy_up()
+            if name not in {d.name for d in _documents()}:  # also stops names like ../../x
                 raise Rejected("it has already been removed")
             file, aside = config.PDF_DIR / name, config.PDF_DIR / f".removed-{os.getpid()}{PART}"
-            if file.exists():
-                file.replace(aside)  # fails before anything has changed if the file is open in Windows
-            try:
-                get_collection().delete(where={"source": name})
-            except BaseException:
-                if aside.exists():
-                    aside.replace(file)
-                raise
-            finally:
-                mark_changed()
+            with index_change():
+                if file.exists():
+                    file.replace(aside)  # fails before anything has changed if the file is open in Windows
+                try:
+                    get_collection().delete(where={"source": name})
+                except BaseException:
+                    if aside.exists():
+                        aside.replace(file)
+                    raise
             aside.unlink(missing_ok=True)
     except Timeout:
         raise Rejected("a document is being added right now; try again when it is done") from None
@@ -127,21 +134,28 @@ def _turn(progress: Progress):
         except Timeout:
             progress(0.0, "Waiting for another upload to finish")
     try:
+        tidy_up()
         yield
     finally:
         lock.release()
 
 
-def _check_new(name: str, data: bytes) -> None:
+def _find_in_folder(name: str, data: bytes) -> Path | None:
+    """The same file, if it is in the folder but not in the index: copied by hand, or an upload was
+    interrupted. Rejects a file that is indexed already, and a name that belongs to another one."""
+    indexed = {d.name for d in _documents() if d.chunks}
     config.PDF_DIR.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256(data).digest()
     for file in config.PDF_DIR.iterdir():
         if file.suffix.lower() == ".pdf" and file.is_file() and file.stat().st_size == len(data):
             if hashlib.sha256(file.read_bytes()).digest() == digest:
+                if file.name not in indexed:
+                    return file
                 raise Rejected(f"the same file is already there as {file.name}")
-    taken = {f.name for f in config.PDF_DIR.iterdir()} | {d.name for d in list_documents()}
+    taken = {f.name for f in config.PDF_DIR.iterdir()} | indexed
     if name.casefold() in {n.casefold() for n in taken}:
         raise Rejected(f"there is another document called {name}; remove it first or rename this one")
+    return None
 
 
 @contextmanager
@@ -176,18 +190,20 @@ def _read(path: Path) -> list[tuple[str, int]]:
     return [(text, page) for text, page in result["chunks"]]
 
 
-def _commit(name: str, part: Path, chunks: list[Chunk], vectors: list[list[float]]) -> None:
+def _commit(name: str, part: Path | None, chunks: list[Chunk], vectors: list[list[float]]) -> None:
+    """Move the file into the folder (unless it is there already: part is None) and index its chunks."""
     file = config.PDF_DIR / name
-    if file.exists():  # someone copied it there while we were busy
+    if part and file.exists():  # someone copied it there while we were busy
         raise Rejected(f"there is another document called {name}")
-    try:
-        part.replace(file)
-        add_chunks(chunks, vectors)
-    except BaseException:
+    with index_change():
         try:
-            get_collection().delete(where={"source": name})
-        finally:
-            file.unlink(missing_ok=True)
-        raise
-    finally:
-        mark_changed()
+            if part:
+                part.replace(file)
+            add_chunks(chunks, vectors)
+        except BaseException:
+            try:
+                get_collection().delete(where={"source": name})
+            finally:
+                if part:
+                    file.unlink(missing_ok=True)
+            raise

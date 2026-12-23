@@ -8,14 +8,17 @@ the candidates of both re-ordered by a cross-encoder ("rerank", the default).
 import math
 import re
 import threading
+import time
 import uuid
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
 
 import chromadb
 from chromadb.api.shared_system_client import SharedSystemClient
-from filelock import FileLock
+from chromadb.errors import ChromaError
+from filelock import FileLock, Timeout
 
 from . import config
 
@@ -81,15 +84,19 @@ def reset_collection() -> None:
         pass
 
 
+BATCH = 2000  # Chroma refuses more than about 5000 chunks at once
+
+
 def add_chunks(chunks: list, embeddings: list[list[float]]) -> None:
-    batch = 2000  # Chroma refuses more than about 5000 at once
-    for i in range(0, len(chunks), batch):
-        part = chunks[i : i + batch]
+    """Add all the chunks of one document. Each knows how many there are ("of"), so that a document
+    whose writing was interrupted between two batches can be recognised."""
+    for i in range(0, len(chunks), BATCH):
+        part = chunks[i : i + BATCH]
         get_collection().add(
             ids=[c.id for c in part],
             documents=[c.text for c in part],
-            embeddings=embeddings[i : i + batch],
-            metadatas=[{"source": c.source, "page": c.page} for c in part],
+            embeddings=embeddings[i : i + BATCH],
+            metadatas=[{"source": c.source, "page": c.page, "of": len(chunks)} for c in part],
         )
 
 
@@ -100,9 +107,50 @@ def index_lock(timeout: float = -1) -> FileLock:
     return FileLock(config.DB_DIR / "index.lock", timeout=timeout)
 
 
-def mark_changed() -> None:
-    """Tell every process that uses the index (web UI, MCP server) that what it has in memory is out of date."""
-    (config.DB_DIR / "version").write_text(f"{_PROCESS} {uuid.uuid4().hex}", encoding="ascii")
+CHANGING = "changing"
+
+
+@contextmanager
+def index_change():
+    """Around every change of the index, with index_lock held. Other processes that use the index
+    (web UI, MCP server) learn from the version that what they have in memory is out of date, and
+    from the mark that a change is going on. If it stays, because the process was killed or the
+    change failed, whoever uses the index next tidies up (settle)."""
+    version = config.DB_DIR / "version"
+    _client()  # notice a change by another process now: the version below would hide it from us
+    # If this fails, for example because the disk is full, nothing has been changed yet.
+    version.write_text(f"{_PROCESS} {uuid.uuid4().hex} {CHANGING}", encoding="ascii")
+    yield
+    try:
+        version.write_text(f"{_PROCESS} {uuid.uuid4().hex}", encoding="ascii")
+    except OSError:  # the change itself is done, so don't report a failure
+        pass
+
+
+def settle(timeout: float = 30) -> None:
+    """Before reading: wait for a change that is going on, and tidy up after one that was interrupted."""
+    deadline = time.monotonic() + timeout
+    while _version().endswith(CHANGING) and time.monotonic() < deadline:
+        try:
+            with index_lock(timeout=0.2):
+                tidy_up()
+                return
+        except Timeout:
+            pass
+
+
+def tidy_up() -> None:
+    """After an interrupted change: take documents that are only partly in the index out of it.
+    Their files stay. The caller holds index_lock, so no change can be going on."""
+    if not _version().endswith(CHANGING):
+        return
+    with index_change():
+        metadatas = get_collection().get(include=["metadatas"])["metadatas"]
+        found = Counter(m["source"] for m in metadatas)
+        expected = {m["source"]: m["of"] for m in metadatas if "of" in m}  # not in older indexes
+        for source, n in expected.items():
+            if found[source] != n:
+                get_collection().delete(where={"source": source})
 
 
 def _version() -> str:
@@ -173,12 +221,32 @@ def _hits(ids: list[str], query_vec: list[float]) -> list[Hit]:
     return [by_id[i] for i in ids if i in by_id]  # a document can be removed during a search
 
 
+class EmptyIndex(SystemExit):
+    pass
+
+
 def search(question: str, k: int = config.TOP_K, mode: str | None = None) -> list[Hit]:
     if not question.strip():
         return []  # an empty query has no meaning, but it would still have "nearest" chunks
+    # A change during the search can make it fail or miss documents: look again when that is done.
+    for _ in range(4):
+        settle()
+        version = _version()
+        try:
+            hits, error = _search(question, k, mode), None
+        except (EmptyIndex, ChromaError) as e:
+            hits, error = [], e
+        if _version() == version and not version.endswith(CHANGING):
+            break
+    if error:
+        raise error
+    return hits
+
+
+def _search(question: str, k: int, mode: str | None) -> list[Hit]:
     collection = get_collection()
     if collection.count() == 0:
-        raise SystemExit("The vector store is empty. Run `python ingest.py` first.")
+        raise EmptyIndex("The vector store is empty. Run `python ingest.py` first.")
     mode = mode or config.SEARCH_MODE
 
     if mode not in ("vector", "hybrid", "rerank"):

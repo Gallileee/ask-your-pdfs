@@ -6,7 +6,7 @@ from pypdf.errors import PyPdfError
 
 from . import config
 from .pdf import Chunk, chunk_pdf
-from .store import add_chunks, embed, index_lock, mark_changed, reset_collection
+from .store import add_chunks, embed, index_change, index_lock, reset_collection
 
 
 def ingest(pdf_dir: Path = config.PDF_DIR) -> None:
@@ -39,10 +39,10 @@ def _ingest(pdf_dir: Path) -> None:
     vectors = [embed([c.text for c in chunks]) for _, chunks in readable]
 
     # Rebuilding from scratch keeps the index in sync when PDFs are removed or changed.
-    reset_collection()
-    for (_, chunks), embeddings in zip(readable, vectors):
-        add_chunks(chunks, embeddings)
-    mark_changed()
+    with index_change():
+        reset_collection()
+        for (_, chunks), embeddings in zip(readable, vectors):
+            add_chunks(chunks, embeddings)
 
     total = 0
     for name, chunks in readable:

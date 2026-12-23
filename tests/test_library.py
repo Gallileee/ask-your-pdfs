@@ -4,6 +4,8 @@ import os
 import subprocess
 import sys
 import threading
+import time
+from pathlib import Path
 
 import pytest
 from conftest import fake_embed, make_pdf
@@ -236,14 +238,16 @@ def test_files_that_are_only_in_the_folder_or_only_in_the_index_are_listed(libra
     assert state(library) == ([], [])
 
 
+def elsewhere(code: str) -> int:
+    """Run code in another process that uses the same folder and index. Returns its exit code."""
+    setup = "import os; from conftest import *; import rag.ingest; rag.library.embed = rag.ingest.embed = fake_embed\n"
+    env = {**os.environ, "PDF_DIR": str(config.PDF_DIR), "DB_DIR": str(config.DB_DIR)}
+    env["PYTHONPATH"] = os.pathsep.join([str(config.ROOT), str(config.ROOT / "tests")])
+    return subprocess.run([sys.executable, "-c", setup + code], env=env).returncode
+
+
 def test_changes_made_by_another_process_are_noticed(library):
     # For example documents added in the web UI while the MCP server is running.
-    def elsewhere(code: str) -> None:
-        setup = "from conftest import *; rag.library.embed = fake_embed; "
-        env = {**os.environ, "PDF_DIR": str(config.PDF_DIR), "DB_DIR": str(config.DB_DIR)}
-        env["PYTHONPATH"] = os.pathsep.join([str(config.ROOT), str(config.ROOT / "tests")])
-        subprocess.run([sys.executable, "-c", setup + code], env=env, check=True)
-
     def found() -> set[str]:
         by_mode = [{h.source for h in store.search("cats fox", mode=mode)} for mode in ("vector", "hybrid")]
         assert by_mode[0] == by_mode[1]
@@ -257,3 +261,119 @@ def test_changes_made_by_another_process_are_noticed(library):
     assert found() == {"cats.pdf"}
     library.add_pdf("fox.pdf", pdf(1))
     assert found() == {"fox.pdf", "cats.pdf"}
+
+
+# Ends the process like a crash or a power cut, after the first batch has been written.
+KILLED_AFTER_ONE_BATCH = """
+rag.store.BATCH = 1
+real = rag.store.get_collection
+class Dying:
+    def __getattr__(self, name): return getattr(real(), name)
+    def add(self, **chunks): real().add(**chunks); os._exit(9)
+rag.store.get_collection = Dying
+"""
+
+
+def test_an_upload_killed_half_way_is_not_listed_as_complete_and_can_be_repeated(library, tmp_path):
+    library.add_pdf("good.pdf", pdf(9))
+    (tmp_path / "new.pdf").write_bytes(pdf(1, 2, 3))
+    new = str(tmp_path / "new.pdf")
+    assert elsewhere(KILLED_AFTER_ONE_BATCH + f"rag.library.add_pdf('new.pdf', open({new!r}, 'rb').read())") == 9
+    assert len(store.get_collection().get()["ids"]) == 2  # one of its three chunks is there
+
+    assert {d.name: d.chunks for d in library.list_documents()} == {"good.pdf": 1, "new.pdf": 0}
+    assert {h.source for h in store.search("fox", mode="hybrid")} == {"good.pdf"}
+    assert library.add_pdf("other name.pdf", pdf(1, 2, 3)).name == "new.pdf"  # the file is already there
+    assert {d.name: d.chunks for d in library.list_documents()} == {"good.pdf": 1, "new.pdf": 3}
+
+
+def test_an_upload_killed_at_the_very_end_is_found_by_a_process_that_was_already_running(library, tmp_path):
+    library.add_pdf("good.pdf", pdf(9))
+    assert len(store.search("fox", mode="vector")) == 1  # Chroma has the index in memory now
+    (tmp_path / "new.pdf").write_bytes(pdf(1, 2, 3))
+    new = str(tmp_path / "new.pdf")
+    whole = KILLED_AFTER_ONE_BATCH.replace("BATCH = 1", "BATCH = 9")
+    assert elsewhere(whole + f"rag.library.add_pdf('new.pdf', open({new!r}, 'rb').read())") == 9
+    assert {d.name: d.chunks for d in library.list_documents()} == {"good.pdf": 1, "new.pdf": 3}
+    assert len(store.search("fox", mode="vector")) == len(store.search("fox", mode="hybrid")) == 4
+
+
+def test_the_next_upload_tidies_up_without_waiting(library, tmp_path):
+    (tmp_path / "new.pdf").write_bytes(pdf(1, 2, 3))
+    new = str(tmp_path / "new.pdf")
+    assert elsewhere(KILLED_AFTER_ONE_BATCH + f"rag.library.add_pdf('new.pdf', open({new!r}, 'rb').read())") == 9
+    start = time.monotonic()
+    assert library.add_pdf("new.pdf", pdf(1, 2, 3)).chunks == 3
+    assert time.monotonic() - start < 20
+    assert len(store.get_collection().get()["ids"]) == 3
+
+
+def test_ingest_killed_half_way_leaves_no_partial_document(library):
+    library.add_pdf("new.pdf", pdf(1, 2, 3))
+    assert elsewhere(KILLED_AFTER_ONE_BATCH + "rag.ingest.ingest(config.PDF_DIR)") == 9
+    assert [(d.name, d.chunks) for d in library.list_documents()] == [("new.pdf", 0)]
+    assert (config.PDF_DIR / "new.pdf").exists()
+
+
+def test_a_file_copied_by_hand_can_be_indexed_by_adding_it(library, monkeypatch):
+    config.PDF_DIR.mkdir()
+    (config.PDF_DIR / "by hand.pdf").write_bytes(pdf(1))
+    monkeypatch.setattr(library, "add_chunks", lambda *a: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        library.add_pdf("x.pdf", pdf(1))
+    assert (config.PDF_DIR / "by hand.pdf").exists()  # it wasn't ours to delete
+    monkeypatch.setattr(library, "add_chunks", store.add_chunks)
+    assert library.add_pdf("x.pdf", pdf(1)).name == "by hand.pdf"
+    assert [(d.name, d.chunks) for d in library.list_documents()] == [("by hand.pdf", 1)]
+
+
+@pytest.mark.parametrize("which, happens", [(1, False), (2, True)], ids=["before the change", "after it"])
+def test_a_full_disk_when_writing_the_version_is_reported_truthfully(library, monkeypatch, which, happens):
+    library.add_pdf("old.pdf", pdf(9))
+    real, calls = Path.write_text, []
+
+    def write_text(self, *args, **kwargs):
+        calls.append(self.name)
+        if self.name == "version" and calls.count("version") == which:
+            raise OSError("no space left on device")
+        return real(self, *args, **kwargs)
+
+    for change in (lambda: library.add_pdf("new.pdf", pdf(1)), lambda: library.remove_pdf("old.pdf")):
+        before = state(library)
+        calls.clear()
+        with monkeypatch.context() as m:
+            m.setattr(Path, "write_text", write_text)
+            if happens:
+                change()
+            else:
+                with pytest.raises(OSError):
+                    change()
+        assert (state(library) != before) is happens
+    names = [d.name for d in library.list_documents()]
+    assert names == (["new.pdf"] if happens else ["old.pdf"])
+
+
+def test_searching_while_the_index_is_rebuilt_never_fails(library):
+    for i in range(3):
+        library.add_pdf(f"{i}.pdf", pdf(i))
+    done, problems, searches = threading.Event(), [], 0
+
+    def rebuild():
+        try:
+            for _ in range(2):
+                assert elsewhere("for _ in range(4): rag.ingest.ingest(config.PDF_DIR)") == 0
+        finally:
+            done.set()
+
+    thread = threading.Thread(target=rebuild)
+    thread.start()
+    while not done.is_set():
+        try:
+            searches += 1
+            if (found := len(store.search("quick fox", mode="hybrid"))) != 3:
+                problems.append(found)
+        except BaseException as e:
+            problems.append(repr(e))
+    thread.join()
+    assert searches > 10
+    assert problems == []
