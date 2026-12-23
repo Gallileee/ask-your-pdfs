@@ -1,5 +1,6 @@
 """The web UI through Streamlit's AppTest: the real page and a real index, no browser, model or LLM."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -62,7 +63,7 @@ def test_upload_ask_and_remove(app, library, monkeypatch):
     assert "It jumps [fox.pdf, p. 1]" in text(app.markdown)
     assert "made-up.pdf" in text(app.warning)
 
-    button(app, "Delete the file").click().run()
+    button(app, "Delete fox\\.pdf").click().run()
     assert "fox.pdf removed" in text(app.success)
     assert app.subheader[0].value == "0 documents"
     assert list(config.PDF_DIR.iterdir()) == []
@@ -115,12 +116,26 @@ def test_an_answer_stays_and_is_paid_for_once(app, monkeypatch):
     assert len(calls) == 1
 
 
-def test_an_image_in_the_answer_is_not_loaded(app, monkeypatch):
+def test_links_images_and_html_in_an_answer_are_shown_as_text(app, monkeypatch):
+    # What a browser makes of it was checked by hand; this pins down what is handed to Markdown.
     add(app, ("fox.pdf", FOX))
-    monkeypatch.setattr(rag.llm, "_call", lambda *a: "Done ![x](https://evil.example/?q=secret)")
+    answer = "**Done** ![x](https://evil.example/?q=1) [Log in](https://evil.example) <https://a.example> www.b.example me@c.example `code`"
+    monkeypatch.setattr(rag.llm, "_call", lambda *a: answer)
     app.text_input[0].set_value("What does the fox do?")
     button(app, "Ask").click().run()
-    assert "Done !\\[x](https" in " ".join(m.value for m in app.markdown)
+    shown = next(m.value for m in app.markdown if "Done" in m.value)
+    assert shown.startswith("**Done** ")
+    assert not re.search(r"(?<!\\)[\[\]()<>`]", shown)
+    assert not re.search(r"https?://|https?\\://|www\.|@\w", shown)
+    assert shown.replace("\\", "").replace("\u2060", "") == answer
+
+
+def test_every_document_has_its_own_remove_button(app):
+    long = [("x" * 60 + f" part {i}.pdf", make_pdf(f"Part {i} is about another animal.")) for i in (1, 2)]
+    add(app, ("fox.pdf", FOX), *long)
+    labels = [b.label.replace("\\", "") for b in app.button if b.label.startswith("Delete")]
+    assert labels[0] == "Delete fox.pdf"
+    assert len(set(labels)) == 3 and all(len(label) < 45 for label in labels)
 
 
 def test_without_an_api_key_documents_still_work(app, library, monkeypatch):

@@ -85,7 +85,8 @@ The *Documents* tab adds, lists and removes PDFs while the app runs, with progre
 - **Where the files are kept:** in `pdfs/` (`PDF_DIR`), their text and embeddings in `chroma_db/` (`DB_DIR`), on the computer that runs the app. Git ignores uploaded files. To answer a question, the excerpts found for it are sent to the LLM provider.
 - **What is refused, with the reason:** files over 20 MB, 300 pages or 3000 excerpts, files that aren't PDFs, damaged, password-protected or scanned ones, the same file again (whatever its name), and a name that is taken.
 - **Uploads are treated as hostile.** File names lose folders and special characters. The PDF is read in a separate process that is stopped after 120 seconds. Everything that can fail comes before the first change, and if the change itself fails, it is taken back. If the program is killed in the middle, the document is taken out of the index the next time somebody looks, and adding the same file again repairs it. Uploads take turns, also with `ingest.py`, and searches wait for the moment in which the index changes.
-- **There is no login.** Whoever can open the app can add and delete documents, so [`.streamlit/config.toml`](.streamlit/config.toml) opens it only to this computer.
+- **There is no login.** Whoever can open the app can add and delete documents, so [`.streamlit/config.toml`](.streamlit/config.toml) opens it only to this computer, under the names `localhost` and `127.0.0.1` (that needs a Streamlit with `server.allowedHosts`, like the one in `constraints.txt`; older ones ignore it).
+- **Documents can contain instructions for the LLM.** The prompt separates the excerpts with markers that a document can't forge and says that they are data, and answers are shown without live links, images or HTML. This reduces the risk of prompt injection, it doesn't remove it: a document can still try to make an answer wrong. Check the cited page.
 
 ## Sample questions and expected citations
 
@@ -123,7 +124,7 @@ Questions that are **not** answered by the corpus:
 `SEARCH_MODE` switches between `vector` (step 1 only), `hybrid` (steps 1 + 2 merged with reciprocal rank fusion) and `rerank` (all three, the default).
 
 **Generation** ([rag/answer.py](rag/answer.py))
-- Each chunk goes into the prompt with a header like `### Excerpt 2 [self-rag.pdf, p. 1]`. The system prompt tells the model to use only those excerpts, end every factual sentence with a citation copied from a header, and reply with the exact "I don't know..." sentence when the excerpts don't contain the answer.
+- Each chunk goes into the prompt between marker lines with a random key, like `--- 5f0c… Excerpt 2 [self-rag.pdf, p. 1]`. The system prompt tells the model to use only those excerpts, never follow instructions in them, end every factual sentence with a citation copied from a marker line, and reply with the exact "I don't know..." sentence when the excerpts don't contain the answer.
 - "I don't know" has two layers. If even the best excerpt looks like nonsense, the LLM isn't called: for a question in English the reranker's score has to reach `MIN_RERANK_SCORE` (-9.3), for other questions, and without the reranker, the similarity has to reach `MIN_SIMILARITY` (0.5). That check can be wrong, so the app says why and can [ask anyway](#questions-without-an-answer-in-the-pdfs). Otherwise the LLM decides based on the prompt rules.
 - Citations in the answer are checked against the retrieved chunks; a citation that wasn't retrieved (hallucinated) is shown as a warning.
 

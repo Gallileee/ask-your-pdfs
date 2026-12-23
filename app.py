@@ -15,7 +15,17 @@ from rag.llm import pick_provider
 
 def plain(text: str) -> str:
     """File names and messages may contain characters that Markdown would format."""
-    return re.sub(r"([\\`*_{}\[\]()#+\-.!|<>~$:])", r"\\\1", text)
+    return re.sub(r"([*#+\-.])", r"\\\1", without_links(text))
+
+
+def without_links(text: str) -> str:
+    """Markdown that keeps bold text and lists, but shows links, images, code and HTML as they were typed.
+
+    An uploaded PDF can talk the model into writing a link to a fake login page, or an image whose
+    address leaks the question and which the browser loads without a click."""
+    text = re.sub(r"([\\`_{}\[\]()!|<>~$:])", r"\\\1", text)
+    # Bare addresses become links even when they are escaped. An invisible character in them prevents it.
+    return re.sub(r"(?i)(https?\\:/|www(?=\.)|@)", "\\1\u2060", text)
 
 
 def count(n: int, word: str) -> str:
@@ -24,6 +34,11 @@ def count(n: int, word: str) -> str:
 
 def megabytes(size: int) -> str:
     return f"{size / 1024:.0f} KB" if size < 100 * 1024 else f"{size / 1024 / 1024:.1f} MB"
+
+
+def short(name: str, length: int = 32) -> str:
+    """For buttons. The end stays, because names often differ there."""
+    return plain(name if len(name) <= length else name[: length // 2] + "…" + name[-length // 2 + 1 :])
 
 
 # ---------- asking ----------
@@ -56,9 +71,7 @@ def get_answer(question: str, k: int, ask_anyway: bool = False) -> None:
 
 
 def show_answer(result: Answer) -> None:
-    # An uploaded PDF can talk the model into writing an image whose address leaks the conversation,
-    # and the browser would load it without a click. Answers have no images, so show them as text.
-    st.markdown(result.text.replace("![", "!\\["))
+    st.markdown(without_links(result.text))
     if result.held_back:
         st.caption(plain(f"The language model wasn't asked: {result.held_back}. This can be wrong, a typo is enough."))
         if st.button("Ask it anyway"):
@@ -130,9 +143,9 @@ def documents_tab(documents: list[Document]) -> None:
                 details = "not in the index: add the same file here again to index it"
             size = "the file is gone" if d.size is None else megabytes(d.size)
             st.markdown(f"**{plain(d.name)}**  \n{details}, {size}")
-            with st.popover("Remove"):
+            with st.popover(f"Remove {short(d.name)}"):
                 st.markdown(f"Delete {plain(d.name)} from the index and from the folder? This can't be undone.")
-                st.button("Delete the file", key=f"remove {d.name}", type="primary", on_click=remove, args=[d.name])
+                st.button(f"Delete {short(d.name)}", key=f"remove {d.name}", type="primary", on_click=remove, args=[d.name])
 
     st.caption(
         f"The files are kept in {plain(str(config.PDF_DIR))} and their text in {plain(str(config.DB_DIR))}, "
