@@ -122,7 +122,7 @@ def show_turn(conversation: list[Turn], number: int, turn: Turn) -> None:
                 hit = cited[citation]
                 label = f"{short(hit.source)}, p. {hit.page}"
                 if st.button(label, key=f"page {number} {citation}", icon=":material/find_in_page:", help="Show the page"):
-                    open_page(result, hit)
+                    open_page(hit, [h.text for h in result.hits if h.citation == citation])
     if result.unsupported_citations:
         st.warning("Citations not among the retrieved excerpts: " + plain(", ".join(result.unsupported_citations)))
     with st.expander(f"Retrieved excerpts ({len(result.hits)})"):
@@ -131,15 +131,14 @@ def show_turn(conversation: list[Turn], number: int, turn: Turn) -> None:
             st.markdown(f"**{plain(h.citation)}** similarity {h.similarity:.2f}{relevance}")
             st.text(h.text)
             if st.button("Show on the page", key=f"excerpt {number} {i}", icon=":material/find_in_page:"):
-                open_page(result, h)
+                open_page(h, [h.text])
 
 
-def open_page(result: Answer, hit: Hit) -> None:
-    st.dialog(f"{short(hit.source, 60)}, p. {hit.page}", width="large")(page_dialog)(result, hit)
+def open_page(hit: Hit, excerpts: list[str]) -> None:
+    st.dialog(f"{short(hit.source, 60)}, p. {hit.page}", width="large")(page_dialog)(hit, excerpts)
 
 
-def page_dialog(result: Answer, hit: Hit) -> None:
-    excerpts = [h.text for h in result.hits if h.citation == hit.citation]
+def page_dialog(hit: Hit, excerpts: list[str]) -> None:
     try:
         with st.spinner("Drawing the page..."):
             view = show_page(hit.source, hit.page, excerpts)
