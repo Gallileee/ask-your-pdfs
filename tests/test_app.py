@@ -157,25 +157,33 @@ def ask(app, question):
     return button(app, "Ask").click().run()
 
 
+def fox_excerpt(app):
+    """The button next to the excerpt about the fox; the order of the excerpts means nothing with fake embeddings."""
+    first = next(t.value for t in app.expander[0].text)
+    return [b for b in app.expander[0].button if b.label == "Show on the page"][0 if "fox" in first else 1]
+
+
 def test_a_citation_opens_its_page_and_a_made_up_one_has_no_button(app, monkeypatch):
     add(app, ("fox.pdf", FOX))
+    add(app, ("cats.pdf", CATS))
     monkeypatch.setattr(rag.llm, "_call", lambda *a: "It jumps [fox.pdf, p. 1]. Also [fox.pdf, p. 7].")
     ask(app, "What does the fox do?")
+    assert "Retrieved excerpts (2)" in [e.label for e in app.expander]
     assert [b.label.replace("\\", "") for b in app.button if ", p." in b.label] == ["fox.pdf, p. 1"]
     button(app, "fox\\.pdf, p. 1").click().run()
     assert not app.exception
     assert "Marked: the excerpt" in text(app.caption)
     assert len(app.get("image")) == 1
 
-    button(app, "Show on the page").click().run()
+    fox_excerpt(app).click().run()
     assert len(app.get("image")) == 1
 
     (config.PDF_DIR / "fox.pdf").write_bytes(CATS)
-    button(app, "Show on the page").click().run()
+    fox_excerpt(app).click().run()
     assert "wasn't found on this page" in text(app.warning)
 
     (config.PDF_DIR / "fox.pdf").unlink()
-    button(app, "Show on the page").click().run()
+    fox_excerpt(app).click().run()
     assert not app.exception
     assert "no longer in the folder" in text(app.error)
 

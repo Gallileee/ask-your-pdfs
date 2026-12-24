@@ -18,18 +18,13 @@ def ingest(pdf_dir: Path = config.PDF_DIR, rebuild: bool = False) -> None:
         _ingest(pdf_dir, rebuild)
 
 
-def _indexed() -> tuple[set[str], dict[str, tuple[str, int]]]:
-    """The names of all documents in the index, and what each complete one was made from and its number of chunks."""
-    tidy_up()  # after a run that was killed
-    found: dict[str, list[dict]] = defaultdict(list)
+def _indexed() -> dict[str, list[str | None]]:
+    """What the documents in the index were made from, once per chunk. None: indexed before that was recorded."""
+    tidy_up()  # after a run that was killed: what is left is complete
+    found = defaultdict(list)
     for meta in get_collection().get(include=["metadatas"])["metadatas"]:
-        found[meta["source"]].append(meta)
-    complete = {}
-    for name, metas in found.items():
-        made_from = {m.get("made_from") for m in metas}  # None: indexed before this was recorded
-        if len(made_from) == 1 and all(m.get("of") == len(metas) for m in metas):
-            complete[name] = (made_from.pop(), len(metas))
-    return set(found), complete
+        found[meta["source"]].append(meta.get("made_from"))
+    return dict(found)
 
 
 def _ingest(pdf_dir: Path, rebuild: bool) -> None:
@@ -38,7 +33,7 @@ def _ingest(pdf_dir: Path, rebuild: bool) -> None:
         raise SystemExit(f"No PDFs found in {pdf_dir}")
 
     # A rebuild doesn't even look at the index, so it also helps when the index is damaged.
-    before, complete = (set(), {}) if rebuild else _indexed()
+    before = {} if rebuild else _indexed()
 
     # Read everything before touching the index: a PDF that can't be read must not
     # leave the user with an empty or half-built one.
@@ -46,8 +41,8 @@ def _ingest(pdf_dir: Path, rebuild: bool) -> None:
     readable: list[tuple[str, list[Chunk]]] = []
     for pdf in pdfs:
         made_from = fingerprint(pdf.read_bytes())  # first: if the file changes now, the next run notices
-        if pdf.name in complete and complete[pdf.name][0] == made_from:
-            kept[pdf.name] = complete[pdf.name][1]
+        if made_from in before.get(pdf.name, []):
+            kept[pdf.name] = len(before[pdf.name])
             print(f"  {pdf.name}: unchanged, {kept[pdf.name]} chunks")
             continue
         try:
@@ -67,7 +62,7 @@ def _ingest(pdf_dir: Path, rebuild: bool) -> None:
     # The slow part, and the one that can fail (a model to download), also comes first.
     vectors = [embed([c.text for c in chunks]) for _, chunks in readable]
 
-    gone = before - kept.keys()  # removed from the folder, or about to be added again
+    gone = before.keys() - kept.keys()  # removed from the folder, or about to be added again
     if gone or readable or rebuild:
         _change(readable, vectors, gone if kept else None)
 
