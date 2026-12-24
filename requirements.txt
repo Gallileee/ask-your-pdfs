@@ -1,5 +1,6 @@
 # Ingestion + retrieval
 pypdf>=6.0
+pypdfium2>=5  # draws the pages behind the citations
 cryptography>=44  # needed by pypdf for encrypted PDFs (e.g. the NIST sample)
 sentence-transformers>=5.0
 chromadb>=1.0
