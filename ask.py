@@ -1,19 +1,21 @@
 """Ask questions about the indexed PDFs.
 
     python ask.py "What is Self-RAG?"     # one question
-    python ask.py                          # interactive mode
+    python ask.py                          # interactive mode; "+ and why?" follows up on the last answer
     python ask.py -k 8 --show-context "..."  # more excerpts, print what was retrieved
 """
 
 import argparse
 import sys
 
-from rag.answer import ask
+from rag.answer import Answer, ask
 
 
-def answer_one(question: str, k: int, show_context: bool, ask_anyway: bool = False) -> str | None:
-    """Print the answer. Returns why the question was held back, if it was."""
-    result = ask(question, k, ask_anyway)
+def answer_one(question: str, k: int, show_context: bool, ask_anyway: bool = False, earlier: list[Answer] | None = None) -> Answer:
+    """Print the answer, and return it."""
+    result = ask(question, k, ask_anyway, earlier)
+    if result.question != question:
+        print(f"\nSearched for: {result.question}")
     print(f"\n{result.text}\n")
     if result.held_back:
         print(f"The LLM wasn't asked: {result.held_back}.")
@@ -25,7 +27,7 @@ def answer_one(question: str, k: int, show_context: bool, ask_anyway: bool = Fal
             relevance = "" if h.relevance is None else f"  relevance {h.relevance:.1f}"
             print(f"  similarity {h.similarity:.2f}{relevance}  {h.citation}  {h.text[:100]}...")
         print()
-    return result.held_back
+    return result
 
 
 def main() -> None:
@@ -41,16 +43,24 @@ def main() -> None:
 
     k = args.k or config.TOP_K
     if args.question:
-        if answer_one(" ".join(args.question), k, args.show_context, args.ask_anyway):
+        if answer_one(" ".join(args.question), k, args.show_context, args.ask_anyway).held_back:
             print("Check the spelling, or add --ask-anyway.")
         return
 
     print("Ask a question about the PDFs (empty line or Ctrl+C to quit).")
+    print("Start it with + if it follows up on the last answer: + and how long does BERT take?")
+    conversation: list[Answer] = []
     try:
         while question := input("\n> ").strip():
-            if answer_one(question, k, args.show_context, args.ask_anyway):
+            if not question.startswith("+"):
+                conversation = []
+            if not (question := question.lstrip("+ ")):
+                continue
+            result = answer_one(question, k, args.show_context, args.ask_anyway, conversation)
+            if result.held_back:
                 if input("Ask it anyway? [y/N] ").strip().lower() in ("y", "yes"):
-                    answer_one(question, k, args.show_context, ask_anyway=True)
+                    result = answer_one(result.question, k, args.show_context, ask_anyway=True)
+            conversation.append(result)
     except (KeyboardInterrupt, EOFError):
         pass
 
