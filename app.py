@@ -1,9 +1,10 @@
-"""Web UI: ask questions, add and remove documents.
+"""Web UI: ask questions, see the pages behind the answers, add and remove documents.
 
     streamlit run app.py
 """
 
 import re
+from dataclasses import dataclass
 
 import streamlit as st
 
@@ -11,6 +12,8 @@ from rag import config
 from rag.answer import Answer, ask
 from rag.library import Document, Rejected, add_pdf, list_documents, remove_pdf
 from rag.llm import pick_provider
+from rag.store import Hit
+from rag.view import Unavailable, show_page
 
 
 def plain(text: str) -> str:
@@ -52,38 +55,105 @@ def ask_tab(documents: list[Document]) -> None:
         question = st.text_input("Question", placeholder="What are the four functions of the AI RMF Core?")
         k = st.slider("Excerpts to retrieve", 1, 15, min(max(config.TOP_K, 1), 15))
         submitted = st.form_submit_button("Ask", type="primary", disabled=not indexed)
+    # Kept in the session, so that a click elsewhere neither loses the answers nor pays for them again.
+    conversation: list[Turn] = st.session_state.setdefault("conversation", [])
     if submitted and question.strip():
-        get_answer(question.strip(), k)
-    # Kept in the session, so that a click elsewhere neither loses the answer nor pays for it again.
-    if error := st.session_state.get("error"):
+        conversation.clear()
+        get_answer(conversation, question.strip(), k)
+    for i, turn in enumerate(conversation):
+        show_turn(conversation, i, turn)
+    if conversation:
+        # A new key for every turn empties the box after an answer, and keeps the question after an error.
+        with st.form(f"follow-up {len(conversation)}"):
+            question = st.text_input("Follow-up question", placeholder="And how long does that take with BERT?")
+            submitted = st.form_submit_button("Ask follow-up", disabled=not indexed)
+        if submitted and question.strip() and get_answer(conversation, question.strip(), conversation[-1].k):
+            st.rerun()
+    if error := st.session_state.pop("error", None):
         st.error(plain(error))
-    if result := st.session_state.get("answer"):
-        show_answer(result)
 
 
-def get_answer(question: str, k: int, ask_anyway: bool = False) -> None:
-    st.session_state.update(answer=None, error=None, asked=(question, k))
+@dataclass
+class Turn:
+    typed: str
+    k: int
+    answer: Answer
+
+
+def get_answer(earlier: list[Turn], question: str, k: int) -> bool:
+    """Add the answer to the conversation. The question may refer to the turns before it."""
     try:
         with st.spinner("Searching and answering..."):
-            st.session_state.answer = ask(question, k, ask_anyway)
+            answer = ask(question, k, earlier=[t.answer for t in earlier])
     except SystemExit as e:  # how the command line reports a missing API key or an empty index
         st.session_state.error = str(e)
+        return False
+    except Exception as e:  # no connection, a wrong API key, too many requests, ...
+        st.session_state.error = f"There is no answer, something went wrong: {str(e)[:300]}"
+        return False
+    earlier.append(Turn(question, k, answer))
+    return True
 
 
-def show_answer(result: Answer) -> None:
+def ask_anyway(conversation: list[Turn]) -> None:
+    last = conversation[-1]
+    try:
+        last.answer = ask(last.answer.question, last.k, ask_anyway=True)
+    except SystemExit as e:
+        st.session_state.error = str(e)
+    except Exception as e:
+        st.session_state.error = f"There is no answer, something went wrong: {str(e)[:300]}"
+
+
+def show_turn(conversation: list[Turn], number: int, turn: Turn) -> None:
+    result = turn.answer
+    st.markdown(f"##### {without_links(turn.typed)}")
+    if result.question != turn.typed:
+        st.caption(f"Searched for: {without_links(result.question)}")
     st.markdown(without_links(result.text))
     if result.held_back:
         st.caption(plain(f"The language model wasn't asked: {result.held_back}. This can be wrong, a typo is enough."))
-        if st.button("Ask it anyway"):
-            get_answer(*st.session_state.asked, ask_anyway=True)
-            st.rerun()
+        if turn is conversation[-1]:
+            st.button("Ask it anyway", on_click=ask_anyway, args=[conversation])
+    # Only citations that were retrieved: the name and the page come from the index, not from the LLM.
+    if cited := {h.citation: h for h in result.hits if h.citation in result.citations}:
+        with st.container(horizontal=True):
+            for citation in sorted(cited, key=result.citations.index):
+                hit = cited[citation]
+                label = f"{short(hit.source)}, p. {hit.page}"
+                if st.button(label, key=f"page {number} {citation}", icon=":material/find_in_page:", help="Show the page"):
+                    open_page(hit, [h.text for h in result.hits if h.citation == citation])
     if result.unsupported_citations:
         st.warning("Citations not among the retrieved excerpts: " + plain(", ".join(result.unsupported_citations)))
     with st.expander(f"Retrieved excerpts ({len(result.hits)})"):
-        for h in result.hits:
+        for i, h in enumerate(result.hits):
             relevance = "" if h.relevance is None else f", relevance {h.relevance:.1f}"
             st.markdown(f"**{plain(h.citation)}** similarity {h.similarity:.2f}{relevance}")
             st.text(h.text)
+            if st.button("Show on the page", key=f"excerpt {number} {i}", icon=":material/find_in_page:"):
+                open_page(h, [h.text])
+
+
+def open_page(hit: Hit, excerpts: list[str]) -> None:
+    st.dialog(f"{short(hit.source, 60)}, p. {hit.page}", width="large")(page_dialog)(hit, excerpts)
+
+
+def page_dialog(hit: Hit, excerpts: list[str]) -> None:
+    try:
+        with st.spinner("Drawing the page..."):
+            view = show_page(hit.source, hit.page, excerpts)
+    except Unavailable as e:
+        st.error(plain(str(e)))
+        return
+    if view.missing == len(excerpts):
+        st.warning(
+            "The excerpt wasn't found on this page, so nothing is marked. In some scripts, like Arabic, the text can't be matched "
+            "with the picture. It can also mean that the file has been replaced."
+        )
+    else:
+        found = len(excerpts) - view.missing
+        st.caption("Marked: " + ("the excerpt" if found == 1 else f"the {found} excerpts") + " found for the question.")
+    st.image(view.png, width="stretch")
 
 
 # ---------- documents ----------

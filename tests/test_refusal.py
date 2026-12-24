@@ -71,7 +71,7 @@ def test_without_any_excerpt_there_is_nothing_to_ask_anyway(monkeypatch):
 def test_the_command_line_offers_to_ask_anyway(monkeypatch, capsys, reply, asked):
     seen, replies = [], iter(["What is resdual risk?", reply, ""])
 
-    def fake_ask(question, k, ask_anyway):
+    def fake_ask(question, k, ask_anyway, earlier):
         seen.append(ask_anyway)
         return rag.answer.Answer("answer", [], ask_anyway, None if ask_anyway else "too far away")
 

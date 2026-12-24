@@ -35,7 +35,7 @@ jobs:
           cache: pip
           cache-dependency-path: constraints.txt
       # No torch: these tests use neither the models nor an index.
-      - run: pip install pypdf cryptography chromadb filelock python-dotenv mcp streamlit pytest ruff
+      - run: pip install pypdf pypdfium2 cryptography chromadb filelock python-dotenv mcp streamlit pytest ruff
       - run: ruff check .
       - run: pytest
 

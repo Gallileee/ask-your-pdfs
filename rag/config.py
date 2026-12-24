@@ -29,6 +29,7 @@ MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", 20))
 MAX_UPLOAD_PAGES = int(os.getenv("MAX_UPLOAD_PAGES", 300))
 MAX_UPLOAD_CHUNKS = int(os.getenv("MAX_UPLOAD_CHUNKS", 3000))
 READ_TIMEOUT = int(os.getenv("READ_TIMEOUT", 120))  # seconds for reading one PDF
+DRAW_TIMEOUT = int(os.getenv("DRAW_TIMEOUT", 20))  # seconds for drawing the page behind a citation
 
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 800))  # characters
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", 150))  # characters

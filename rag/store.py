@@ -89,14 +89,14 @@ BATCH = 2000  # Chroma refuses more than about 5000 chunks at once
 
 def add_chunks(chunks: list, embeddings: list[list[float]]) -> None:
     """Add all the chunks of one document. Each knows how many there are ("of"), so that a document
-    whose writing was interrupted between two batches can be recognised."""
+    whose writing was interrupted between two batches can be recognised, and what it was made from."""
     for i in range(0, len(chunks), BATCH):
         part = chunks[i : i + BATCH]
         get_collection().add(
             ids=[c.id for c in part],
             documents=[c.text for c in part],
             embeddings=embeddings[i : i + BATCH],
-            metadatas=[{"source": c.source, "page": c.page, "of": len(chunks)} for c in part],
+            metadatas=[{"source": c.source, "page": c.page, "of": len(chunks), "made_from": c.made_from} for c in part],
         )
 
 

@@ -18,6 +18,7 @@ The same search is available to AI agents through an **MCP server** ([below](#us
 | Part | Choice | Why |
 | --- | --- | --- |
 | PDF → text | `pypdf` | Pure Python, gives text page by page, so every chunk knows its page number. |
+| PDF → picture | `pypdfium2` | Chrome's PDF engine; draws the page behind a citation and knows where each letter is. |
 | Embeddings | `sentence-transformers` with `BAAI/bge-small-en-v1.5` | Small (33M params), runs on CPU, much better retrieval than `all-MiniLM-L6-v2` (that model could not match "SBERT" to the Sentence-BERT paper). |
 | Vector store | Chroma (persistent, local folder `chroma_db/`) | No server needed; stores text + `source` + `page` metadata. |
 | Keyword search | BM25, implemented in [rag/store.py](rag/store.py) | Catches passages that hinge on an exact term, which embeddings rank too low. |
@@ -52,7 +53,16 @@ python ingest.py
 Indexed 674 chunks from 4 of 4 PDFs into ...\chroma_db
 ```
 
-To use your own documents, add them in the [web UI](#adding-documents), or put PDFs into `pdfs/` (or set `PDF_DIR`) and run `python ingest.py` again; it rebuilds the index from scratch.
+To use your own documents, add them in the [web UI](#adding-documents), or put PDFs into `pdfs/` (or set `PDF_DIR`) and run `python ingest.py` again. It indexes new and changed files, forgets removed ones and keeps the rest:
+
+```
+  chain-of-thought.pdf: unchanged, 230 chunks
+  ...
+  cycling-club.pdf: 2 pages -> 4 chunks
+Indexed 678 chunks from 5 of 5 PDFs into ...\chroma_db
+```
+
+On a laptop, the four samples take 53 seconds the first time and 1.6 seconds when nothing has changed. What counts is the content of the file, the models, the chunk sizes, the pypdf version and the code that reads PDFs; if one of them changes, the document is indexed again. `python ingest.py --rebuild` starts from scratch, for example when the index is damaged.
 
 ## Asking questions
 
@@ -66,7 +76,7 @@ python ask.py "What are the four functions of the AI RMF Core?"
 The four functions of the AI RMF Core are GOVERN, MAP, MEASURE, and MANAGE [nist-ai-rmf.pdf, p. 25].
 ```
 
-CLI, interactive mode: `python ask.py`. Add `--show-context` to see the retrieved chunks and their scores, `-k 8` to retrieve more chunks, `--ask-anyway` to ask the LLM even if no excerpt seems to be about the question.
+CLI, interactive mode: `python ask.py`. There, a line that starts with `+` [follows up](#follow-up-questions) on the last answer. Add `--show-context` to see the retrieved chunks and their scores, `-k 8` to retrieve more chunks, `--ask-anyway` to ask the LLM even if no excerpt seems to be about the question.
 
 Web UI:
 
@@ -75,6 +85,22 @@ streamlit run app.py
 ```
 
 Opens <http://localhost:8501> with a question box, a slider for the number of excerpts and an expandable list of what was retrieved. Without an API key you can still manage the documents.
+
+### Checking the source
+
+![Page 2 of the Sentence-BERT paper with the retrieved excerpt marked](docs/images/page.png)
+
+Each citation under an answer opens the page of the PDF with the retrieved excerpts marked; every retrieved excerpt has such a button too. A citation that wasn't retrieved gets a warning and no button.
+
+- The index holds text that pypdf has read and that was cleaned up, the page is drawn by PDFium. To find an excerpt, both are reduced to letters and digits and matched in pieces ([rag/view.py](rag/view.py)), so line ends, hyphens, ligatures and columns don't matter. On the four samples every one of the 674 excerpts is found, 670 of them with at least 99 % of their letters. If an excerpt can't be found, the page is shown without marks and the app says so. That happens when the file was replaced, and with Arabic, whose letters the two programs return in a different order.
+- What is marked is what the LLM was given, not what it used. Whether the passage supports the answer is for you to judge.
+- Pages are drawn in a separate process, stopped after 20 seconds, with a limit on the size of the picture.
+
+### Follow-up questions
+
+"And with BERT?" can't be searched for. The box under an answer therefore makes two LLM calls: the first turns the follow-up into a question of its own, with the last three questions and answers as context, and the second answers that question from excerpts found for it. The app shows what it searched for, so a misunderstanding is visible. Earlier answers are never used as a source. The box at the top starts a new conversation and costs one call.
+
+How well a follow-up is rewritten depends on the LLM and isn't measured here; the tests use a fake one.
 
 ### Adding documents
 
@@ -257,12 +283,12 @@ pytest
 ruff check .
 ```
 
-The unit tests need no model and no API key. They cover cleaning and chunking, BM25 ranking, citation checking, the evaluation set and the quality gate, blank questions, and PDFs that are empty, damaged, password-protected or scanned. [`tests/test_library.py`](tests/test_library.py) adds and removes documents in a real Chroma index, with hostile files and names, failures at every step, uploads at the same time and changes from another process. [`tests/test_app.py`](tests/test_app.py) clicks through the web UI with Streamlit's AppTest. [`tests/test_mcp_server.py`](tests/test_mcp_server.py) starts the MCP server over stdio and calls its tools through a real MCP client; it is skipped until you have built the index with `python ingest.py`.
+The unit tests need no model and no API key. They cover cleaning and chunking, BM25 ranking, citation checking, the evaluation set and the quality gate, blank questions, and PDFs that are empty, damaged, password-protected or scanned. [`tests/test_library.py`](tests/test_library.py) adds and removes documents in a real Chroma index, with hostile files and names, failures at every step, uploads at the same time and changes from another process. [`tests/test_incremental.py`](tests/test_incremental.py) checks that an updated index is the same as one built from scratch, [`tests/test_view.py`](tests/test_view.py) that excerpts are marked where they stand. [`tests/test_app.py`](tests/test_app.py) clicks through the web UI with Streamlit's AppTest. [`tests/test_mcp_server.py`](tests/test_mcp_server.py) starts the MCP server over stdio and calls its tools through a real MCP client; it is skipped until you have built the index with `python ingest.py`.
 
 ## Project structure
 
 ```
-ingest.py          build the index:   python ingest.py
+ingest.py          update the index:  python ingest.py [--rebuild]
 ask.py             CLI:               python ask.py "question"
 app.py             web UI:            streamlit run app.py
 mcp_server.py      MCP server:        python mcp_server.py (started by the AI client)
@@ -276,6 +302,7 @@ rag/config.py      settings (paths, models, chunk size, top-k, search mode, refu
 rag/pdf.py         PDF -> chunks, also as a separate process for uploads
 rag/ingest.py      a folder of PDFs -> Chroma
 rag/library.py     add, list and remove single PDFs
+rag/view.py        a PDF page as a picture with the excerpts marked
 rag/store.py       embeddings, Chroma, BM25, hybrid search, reranking
 rag/answer.py      prompt, LLM call, citations
 rag/llm.py         Gemini / OpenAI / Anthropic client
@@ -299,6 +326,7 @@ All are freely redistributable:
 - Questions work best in English; the embedding model and the keyword search are made for it.
 - Ask in the language of the document. In a test with a Czech PDF next to the four English ones, none of 12 English questions about it had one of its excerpts among the five.
 - Tables and figures come out of pypdf as flat text, so numbers inside charts are retrieved less reliably.
+- On a phone the page behind a citation is small; the picture has a full-screen button.
 - The limits for refusing a question belong to the default models and were measured on the four sample PDFs. With other models or very different documents, check the scores with `--show-context` and adjust `MIN_RERANK_SCORE` and `MIN_SIMILARITY`.
 
 - An upload stops when its page is closed, reloaded or used for something else. Nothing half-done stays behind, but it has to be started again. Large PDFs take a while: the 30-page sample took 15 seconds on a laptop, with the model already loaded.

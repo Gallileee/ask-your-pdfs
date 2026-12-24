@@ -147,3 +147,72 @@ def test_without_an_api_key_documents_still_work(app, library, monkeypatch):
     button(app, "Ask").click().run()
     assert not app.exception
     assert "No API key found" in text(app.error)
+
+
+CATS = make_pdf("Cats sleep for most of the day and night.")
+
+
+def ask(app, question):
+    app.text_input[0].set_value(question)
+    return button(app, "Ask").click().run()
+
+
+def fox_excerpt(app):
+    """The button next to the excerpt about the fox; the order of the excerpts means nothing with fake embeddings."""
+    first = next(t.value for t in app.expander[0].text)
+    return [b for b in app.expander[0].button if b.label == "Show on the page"][0 if "fox" in first else 1]
+
+
+def test_a_citation_opens_its_page_and_a_made_up_one_has_no_button(app, monkeypatch):
+    add(app, ("fox.pdf", FOX))
+    add(app, ("cats.pdf", CATS))
+    monkeypatch.setattr(rag.llm, "_call", lambda *a: "It jumps [fox.pdf, p. 1]. Also [fox.pdf, p. 7].")
+    ask(app, "What does the fox do?")
+    assert "Retrieved excerpts (2)" in [e.label for e in app.expander]
+    assert [b.label.replace("\\", "") for b in app.button if ", p." in b.label] == ["fox.pdf, p. 1"]
+    button(app, "fox\\.pdf, p. 1").click().run()
+    assert not app.exception
+    assert "Marked: the excerpt" in text(app.caption)
+    assert len(app.get("image")) == 1
+
+    fox_excerpt(app).click().run()
+    assert len(app.get("image")) == 1
+
+    (config.PDF_DIR / "fox.pdf").write_bytes(CATS)
+    fox_excerpt(app).click().run()
+    assert "wasn't found on this page" in text(app.warning)
+
+    (config.PDF_DIR / "fox.pdf").unlink()
+    fox_excerpt(app).click().run()
+    assert not app.exception
+    assert "no longer in the folder" in text(app.error)
+
+
+def test_a_follow_up_continues_and_a_new_question_starts_again(app, monkeypatch):
+    add(app, ("fox.pdf", FOX))
+    replies = iter(["It jumps [fox.pdf, p. 1].", "What does the dog do?", "It is lazy [fox.pdf, p. 1].", "Brown [fox.pdf, p. 1]."])
+    monkeypatch.setattr(rag.llm, "_call", lambda *a: next(replies))
+    ask(app, "What does the fox do?")
+    app.text_input[1].set_value("And the dog?")
+    button(app, "Ask follow-up").click().run()
+    assert not app.exception
+    shown = text(app.markdown)
+    assert shown.index("It jumps") < shown.index("And the dog?") < shown.index("It is lazy")
+    assert "Searched for: What does the dog do?" in text(app.caption)
+    assert app.text_input[1].value == ""
+
+    ask(app, "What colour is the fox?")
+    assert "Brown" in text(app.markdown) and "It is lazy" not in text(app.markdown)
+
+
+def test_a_follow_up_that_fails_keeps_the_conversation_and_the_question(app, monkeypatch):
+    add(app, ("fox.pdf", FOX))
+    monkeypatch.setattr(rag.llm, "_call", lambda *a: "It jumps [fox.pdf, p. 1].")
+    ask(app, "What does the fox do?")
+    monkeypatch.setattr(rag.answer, "complete", lambda *a: 1 / 0)
+    app.text_input[1].set_value("And the dog?")
+    button(app, "Ask follow-up").click().run()
+    assert not app.exception
+    assert "something went wrong: division by zero" in text(app.error)
+    assert "It jumps" in text(app.markdown)
+    assert app.text_input[1].value == "And the dog?"

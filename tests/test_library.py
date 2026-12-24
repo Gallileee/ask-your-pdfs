@@ -310,7 +310,7 @@ def test_the_next_upload_tidies_up_without_waiting(library, tmp_path):
 
 def test_ingest_killed_half_way_leaves_no_partial_document(library):
     library.add_pdf("new.pdf", pdf(1, 2, 3))
-    assert elsewhere(KILLED_AFTER_ONE_BATCH + "rag.ingest.ingest(config.PDF_DIR)") == 9
+    assert elsewhere(KILLED_AFTER_ONE_BATCH + "rag.ingest.ingest(config.PDF_DIR, rebuild=True)") == 9
     assert [(d.name, d.chunks) for d in library.list_documents()] == [("new.pdf", 0)]
     assert (config.PDF_DIR / "new.pdf").exists()
 
@@ -361,7 +361,7 @@ def test_searching_while_the_index_is_rebuilt_never_fails(library):
     def rebuild():
         try:
             for _ in range(2):
-                assert elsewhere("for _ in range(4): rag.ingest.ingest(config.PDF_DIR)") == 0
+                assert elsewhere("for _ in range(4): rag.ingest.ingest(config.PDF_DIR, rebuild=True)") == 0
         finally:
             done.set()
 
