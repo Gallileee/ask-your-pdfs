@@ -2,6 +2,7 @@
 
 import io
 import subprocess
+import unicodedata
 
 import pytest
 from conftest import make_pdf
@@ -45,6 +46,22 @@ def test_columns_read_in_another_order_are_found_in_parts():
 def test_of_two_similar_places_the_one_that_agrees_longer_is_marked():
     header, passage = "Risk Management Framework, page 7", "Risk Management Framework users should map risks first"
     assert on_page(passage, f"{header}\n{passage}") == [passage]
+
+
+@pytest.mark.parametrize("form", ["NFC", "NFD"])
+@pytest.mark.parametrize("text", ["Příliš žluťoučký kůň úpěl ďábelské ódy", "Việt Nam có nhiều thành phố", "한국어 문서를 검색하는 방법"])
+def test_accents_stored_as_separate_characters_are_found(text, form):
+    page = unicodedata.normalize(form, f"{text}. Another sentence.")
+    found = on_page(unicodedata.normalize("NFC", text), page)
+    assert [unicodedata.normalize("NFC", part) for part in found] == [text]
+
+
+def test_characters_that_pdfium_returns_in_two_halves_are_found():
+    bold = "".join(chr(0x1D400 + ord(c) - ord("A")) for c in "THEOREMABOUTRETRIEVAL")
+    halves = bold.encode("utf-16-le", "surrogatepass")
+    page = "x " + "".join(chr(int.from_bytes(halves[i : i + 2], "little")) for i in range(0, len(halves), 2)) + " y"
+    ranges, share = locate("THEOREMABOUTRETRIEVAL", page)  # as clean() stores it
+    assert (ranges, share) == ([(2, len(page) - 2)], 1.0)
 
 
 @pytest.mark.parametrize("excerpt, page", [("", "text"), ("...", "text"), ("Cats sleep all day long, every day.", FOX), (FOX, "")])

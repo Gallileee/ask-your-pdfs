@@ -92,7 +92,7 @@ Opens <http://localhost:8501> with a question box, a slider for the number of ex
 
 Each citation under an answer opens the page of the PDF with the retrieved excerpts marked; every retrieved excerpt has such a button too. A citation that wasn't retrieved gets a warning and no button.
 
-- The index holds text that pypdf has read and that was cleaned up, the page is drawn by PDFium. To find an excerpt, both are reduced to letters and digits and matched in pieces ([rag/view.py](rag/view.py)), so line ends, hyphens, ligatures and columns don't matter. On the four samples every one of the 674 excerpts is found, 670 of them with at least 99 % of their letters. If an excerpt isn't there, because the file was replaced for example, the app says so.
+- The index holds text that pypdf has read and that was cleaned up, the page is drawn by PDFium. To find an excerpt, both are reduced to letters and digits and matched in pieces ([rag/view.py](rag/view.py)), so line ends, hyphens, ligatures and columns don't matter. On the four samples every one of the 674 excerpts is found, 670 of them with at least 99 % of their letters. If an excerpt can't be found, the page is shown without marks and the app says so. That happens when the file was replaced, and with Arabic, whose letters the two programs return in a different order.
 - What is marked is what the LLM was given, not what it used. Whether the passage supports the answer is for you to judge.
 - Pages are drawn in a separate process, stopped after 20 seconds, with a limit on the size of the picture.
 

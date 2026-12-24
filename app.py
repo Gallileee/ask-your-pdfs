@@ -146,7 +146,10 @@ def page_dialog(hit: Hit, excerpts: list[str]) -> None:
         st.error(plain(str(e)))
         return
     if view.missing == len(excerpts):
-        st.warning("The excerpt wasn't found on this page. The file may have changed since it was indexed.")
+        st.warning(
+            "The excerpt wasn't found on this page, so nothing is marked. In some scripts, like Arabic, the text can't be matched "
+            "with the picture. It can also mean that the file has been replaced."
+        )
     else:
         found = len(excerpts) - view.missing
         st.caption("Marked: " + ("the excerpt" if found == 1 else f"the {found} excerpts") + " found for the question.")

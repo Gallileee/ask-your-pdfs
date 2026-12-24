@@ -82,7 +82,8 @@ def standalone(question: str, earlier: list[Answer]) -> str:
     rewritten = " ".join(rewritten.split())
     if len(rewritten) > 1 and rewritten[0] == rewritten[-1] == '"':
         rewritten = rewritten[1:-1].strip()
-    return rewritten if 0 < len(rewritten) <= MAX_QUESTION and key not in rewritten else question
+    usable = any(c.isalnum() for c in rewritten) and len(rewritten) <= MAX_QUESTION and key not in rewritten
+    return rewritten if usable else question
 
 
 # Words that make a question recognisably English; none of them is a common word in Czech, German,

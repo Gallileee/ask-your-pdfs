@@ -30,7 +30,10 @@ def _indexed() -> dict[str, list[str | None]]:
 def _ingest(pdf_dir: Path, rebuild: bool) -> None:
     pdfs = sorted(pdf_dir.glob("*.pdf"))
     if not pdfs:
-        raise SystemExit(f"No PDFs found in {pdf_dir}")
+        # A folder that doesn't exist is rather a mistyped PDF_DIR than a wish to forget everything.
+        if not pdf_dir.is_dir() or not _forget_removed(_indexed(), set()):
+            raise SystemExit(f"No PDFs found in {pdf_dir}")
+        return
 
     # A rebuild doesn't even look at the index, so it also helps when the index is damaged.
     before = {} if rebuild else _indexed()
@@ -57,7 +60,8 @@ def _ingest(pdf_dir: Path, rebuild: bool) -> None:
             chunk.made_from = made_from
         readable.append((pdf.name, chunks))
     if not readable and not kept:
-        raise SystemExit(f"Nothing to index: none of the PDFs in {pdf_dir} has readable text. The index was not changed.")
+        rest = "Nothing else" if _forget_removed(before, {p.name for p in pdfs}) else "Nothing"
+        raise SystemExit(f"Nothing to index: none of the PDFs in {pdf_dir} has readable text. {rest} was changed in the index.")
 
     # The slow part, and the one that can fail (a model to download), also comes first.
     vectors = [embed([c.text for c in chunks]) for _, chunks in readable]
@@ -72,6 +76,16 @@ def _ingest(pdf_dir: Path, rebuild: bool) -> None:
         print(f"  {name}: {len({c.page for c in chunks})} pages -> {len(chunks)} chunks")
     total = sum(kept.values()) + sum(len(chunks) for _, chunks in readable)
     print(f"Indexed {total} chunks from {len(kept) + len(readable)} of {len(pdfs)} PDFs into {config.DB_DIR}")
+
+
+def _forget_removed(before: dict[str, list[str | None]], in_folder: set[str]) -> bool:
+    """When there is nothing to index: take out the documents whose files are gone. Returns whether there were any."""
+    removed = before.keys() - in_folder
+    if removed:
+        _change([], [], removed if before.keys() - removed else None)
+    for name in sorted(removed):
+        print(f"  {name}: taken out of the index")
+    return bool(removed)
 
 
 def _change(readable: list[tuple[str, list[Chunk]]], vectors: list[list[list[float]]], gone: set[str] | None) -> None:

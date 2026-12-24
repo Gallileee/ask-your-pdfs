@@ -56,6 +56,8 @@ def test_a_blank_follow_up_never_reaches_the_llm(llm, monkeypatch):
     [
         ("", "And BERT?"),
         ("x" * 5000, "And BERT?"),
+        ('""', "And BERT?"),
+        ("?!...", "And BERT?"),
         ('"How long does\n BERT take?"', "How long does BERT take?"),
         ('What is called "BERT"', 'What is called "BERT"'),
     ],

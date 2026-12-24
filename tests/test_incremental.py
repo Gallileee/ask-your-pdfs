@@ -105,3 +105,32 @@ def test_after_a_killed_run_the_next_one_repairs_the_index(embedded):
     index = ingest()
     assert len(embedded) == 3  # not good.pdf
     assert index == ingest(rebuild=True)
+
+
+def test_removing_every_pdf_empties_the_index(embedded, capsys):
+    write("a.pdf", pdf(1))
+    ingest()
+    (config.PDF_DIR / "a.pdf").unlink()
+    assert ingest() == {}
+    assert "a.pdf: taken out of the index" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="No PDFs found"):
+        ingest()
+
+
+def test_removed_pdfs_are_forgotten_even_if_the_rest_is_unreadable(embedded):
+    write("a.pdf", pdf(1))
+    write("b.pdf", pdf(2))
+    ingest()
+    (config.PDF_DIR / "a.pdf").unlink()
+    write("b.pdf", b"damaged")
+    with pytest.raises(SystemExit, match="none of the PDFs"):
+        ingest()
+    assert {m["source"] for m in store.get_collection().get()["metadatas"]} == {"b.pdf"}
+
+
+def test_a_folder_that_does_not_exist_changes_nothing(embedded, tmp_path):
+    write("a.pdf", pdf(1))
+    index = ingest()
+    with pytest.raises(SystemExit, match="No PDFs found"):
+        rag.ingest.ingest(tmp_path / "mistyped")
+    assert ingest() == index

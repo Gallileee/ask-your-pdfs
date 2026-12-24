@@ -57,10 +57,13 @@ def show_page(source: str, page: int, excerpts: list[str]) -> PageView:
 
 def letters(text: str) -> tuple[str, list[int]]:
     """Only the letters and digits, and where each was in `text`. The excerpt was read by pypdf and
-    cleaned, the page is read by PDFium: spaces, hyphens, ligatures and line ends differ, letters don't."""
+    cleaned, the page is read by PDFium: spaces, hyphens, ligatures and line ends differ, letters don't.
+    Accents are left out: "ř" can be one character in one text, and "r" with a separate accent in the other."""
     found, places = [], []
     for i, char in enumerate(text):
-        for c in unicodedata.normalize("NFKC", char).casefold():
+        if "\ud800" <= char <= "\udbff":  # PDFium returns characters like a mathematical bold A in two halves
+            char = (char + text[i + 1 : i + 2]).encode("utf-16", "surrogatepass").decode("utf-16", "ignore")
+        for c in unicodedata.normalize("NFKD", char).casefold():
             if c.isalnum():
                 found.append(c)
                 places.append(i)
@@ -86,7 +89,10 @@ def locate(excerpt: str, page: str) -> tuple[list[tuple[int, int]], float]:
                 best, best_length = at, length
             at = text.find(wanted[i : i + seed], at + 1)
         if best_length:
-            ranges.append((places[best], places[best + best_length - 1] + 1))
+            end = places[best + best_length - 1] + 1
+            while end < len(page) and (unicodedata.combining(page[end]) or "\udc00" <= page[end] <= "\udfff"):
+                end += 1  # the accents of the last letter, or its second half
+            ranges.append((places[best], end))
             matched += best_length
             i += best_length
         else:
