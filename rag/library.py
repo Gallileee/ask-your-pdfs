@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -21,7 +21,7 @@ from pathlib import Path
 from filelock import Timeout
 
 from . import config
-from .pdf import Chunk
+from .pdf import Chunk, fingerprint
 from .store import add_chunks, embed, get_collection, index_change, index_lock, settle, tidy_up
 
 Progress = Callable[[float, str], None]  # share done (0 to 1), what is happening
@@ -90,7 +90,11 @@ def add_pdf(name: str, data: bytes, progress: Progress = lambda share, text: Non
         name = known.name if known else name
         progress(0.0, "Reading the PDF")
         with _part_file(data) as part:
-            chunks = [Chunk(f"{name}:p{page}:c{i}", text, name, page) for i, (text, page) in enumerate(_read(part))]
+            made_from = fingerprint(data)
+            chunks, on_page = [], Counter()  # numbered on each page, as ingest.py does
+            for text, page in _read(part):
+                chunks.append(Chunk(f"{name}:p{page}:c{on_page[page]}", text, name, page, made_from))
+                on_page[page] += 1
             vectors: list[list[float]] = []
             for i in range(0, len(chunks), 32):
                 progress(i / len(chunks), f"Indexing: {i} of {len(chunks)} excerpts")

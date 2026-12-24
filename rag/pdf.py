@@ -5,6 +5,7 @@ in the web UI are read that way: a file made to hang or crash the reader only ta
 down, and the caller can stop it after a while (see rag/library.py).
 """
 
+import hashlib
 import json
 import re
 import sys
@@ -13,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pypdf import PdfReader
+from pypdf import __version__ as pypdf_version
 from pypdf.errors import FileNotDecryptedError, WrongPasswordError
 
 from . import config
@@ -24,6 +26,15 @@ class Chunk:
     text: str
     source: str  # PDF filename
     page: int  # 1-based, as printed in a PDF viewer
+    made_from: str = ""  # fingerprint() of the file
+
+
+def fingerprint(data: bytes) -> str:
+    """Stands for everything a document's chunks and embeddings depend on: the file, the settings and the
+    code in this module. While it is the same, ingest.py doesn't have to index the document again."""
+    settings = [config.EMBED_MODEL, config.EMBED_REVISION, config.CHUNK_SIZE, config.CHUNK_OVERLAP, pypdf_version]
+    code = Path(__file__).read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(json.dumps(settings).encode() + hashlib.sha256(code).digest() + data).hexdigest()
 
 
 def clean(text: str) -> str:
