@@ -34,6 +34,10 @@ DRAW_TIMEOUT = int(os.getenv("DRAW_TIMEOUT", 20))  # seconds for drawing the pag
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 800))  # characters
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", 150))  # characters
 
+# The models use at most this many processor cores. torch would take all of them: with 20 cores, 8 fast
+# and 12 slow, a search then took longer than with 8 and over a quarter more processor time.
+MODEL_THREADS = int(os.getenv("MODEL_THREADS", 8))
+
 TOP_K = int(os.getenv("TOP_K", 5))
 # How excerpts are found (compare them with `python evaluate.py --mode ...`):
 #   vector  semantic search with embeddings only

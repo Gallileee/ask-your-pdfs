@@ -36,11 +36,18 @@ class Hit:
         return f"[{self.source}, p. {self.page}]"
 
 
+def _limit_threads() -> None:
+    import torch
+
+    torch.set_num_threads(min(torch.get_num_threads(), config.MODEL_THREADS))
+
+
 @lru_cache(maxsize=1)
 def _model():
     # Imported lazily: loading torch takes a few seconds.
     from sentence_transformers import SentenceTransformer
 
+    _limit_threads()
     return SentenceTransformer(config.EMBED_MODEL, revision=config.EMBED_REVISION)
 
 
@@ -280,4 +287,5 @@ def _search(question: str, k: int, mode: str | None) -> list[Hit]:
 def _reranker():
     from sentence_transformers import CrossEncoder
 
+    _limit_threads()
     return CrossEncoder(config.RERANK_MODEL, revision=config.RERANK_REVISION)
