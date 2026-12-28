@@ -68,7 +68,7 @@ def list_documents() -> list[Document]:
 def _documents() -> list[Document]:
     # For callers that hold the lock themselves, where settle would wait for it in vain.
     version = index_version()
-    count = _indexed if version and not version.endswith(CHANGING) else _indexed.__wrapped__  # not worth remembering
+    count = _indexed.__wrapped__ if version.endswith(CHANGING) else _indexed  # half a change isn't worth remembering
     indexed = count(version, config.DB_DIR)
     sizes = {p.name: p.stat().st_size for p in config.PDF_DIR.glob("*.pdf")}
     names = sorted({*indexed, *sizes}, key=str.casefold)

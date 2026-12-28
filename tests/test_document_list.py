@@ -3,6 +3,7 @@
 import pytest
 from conftest import make_pdf
 
+import rag.store
 from rag import config
 
 FOX = make_pdf("The quick brown fox jumps over the lazy dog.")
@@ -51,10 +52,11 @@ def test_the_list_notices_files_and_changes_by_another_process(library, reads):
     assert len(reads) == 1
 
 
-def test_an_index_without_a_version_is_read_every_time(library, reads):
+def test_nothing_is_remembered_during_a_change(library, reads, monkeypatch):
+    monkeypatch.setattr(library, "settle", lambda: None)  # as if waiting for the change took too long
     library.add_pdf("fox.pdf", FOX)
-    (config.DB_DIR / "version").unlink()  # made by an older version of this app
-    reads.clear()
-    library.list_documents()
-    library.list_documents()
-    assert len(reads) == 2
+    with rag.store.index_change():
+        reads.clear()
+        library.list_documents()
+        library.list_documents()
+        assert len(reads) == 2

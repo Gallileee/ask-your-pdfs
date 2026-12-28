@@ -62,7 +62,7 @@ To use your own documents, add them in the [web UI](#adding-documents), or put P
 Indexed 678 chunks from 5 of 5 PDFs into ...\chroma_db
 ```
 
-On a laptop, the four samples take 53 seconds the first time and 1.6 seconds when nothing has changed. What counts is the content of the file, the models, the chunk sizes, the pypdf version and the code that reads PDFs; if one of them changes, the document is indexed again. `python ingest.py --rebuild` starts from scratch, for example when the index is damaged.
+On a desktop computer (Core i7-14700K), the four samples take 14 seconds the first time, a third of it for reading the PDFs, and less than two seconds when nothing has changed. What counts is the content of the file, the models, the chunk sizes, the pypdf version and the code that reads PDFs; if one of them changes, the document is indexed again. `python ingest.py --rebuild` starts from scratch, for example when the index is damaged.
 
 ## Asking questions
 
