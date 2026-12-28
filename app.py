@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import streamlit as st
 
 from rag import config
-from rag.answer import Answer, ask
+from rag.answer import Answer, ask, write_answer
 from rag.library import Document, Rejected, add_pdf, list_documents, remove_pdf
 from rag.llm import pick_provider
 from rag.store import Hit, warm_up
@@ -81,17 +81,37 @@ class Turn:
 
 
 def get_answer(earlier: list[Turn], question: str, k: int) -> bool:
-    """Add the answer to the conversation. The question may refer to the turns before it."""
+    """Add the answer to the conversation. The question may refer to the turns before it.
+
+    What was found is shown, and kept, before the language model has replied. If it never does, that is what there is."""
+    turn: Turn | None = None
+    waiting = st.empty()
+
+    def found(answer: Answer) -> None:
+        nonlocal turn
+        turn = Turn(question, k, answer)
+        earlier.append(turn)
+        # Without buttons: a click would have to wait for the reply too.
+        with waiting.container():
+            st.caption("These excerpts were found. The language model is writing the answer.")
+            for h in answer.hits:
+                show_excerpt(h)
+
     try:
         with st.spinner("Searching and answering..."):
-            answer = ask(question, k, earlier=[t.answer for t in earlier])
+            answer = ask(question, k, earlier=[t.answer for t in earlier], on_found=found)
+            if turn:
+                turn.answer = answer
+            else:  # nothing to ask the language model about
+                earlier.append(Turn(question, k, answer))
     except SystemExit as e:  # how the command line reports a missing API key or an empty index
         st.session_state.error = str(e)
         return False
     except Exception as e:  # no connection, a wrong API key, too many requests, ...
         st.session_state.error = f"There is no answer, something went wrong: {str(e)[:300]}"
         return False
-    earlier.append(Turn(question, k, answer))
+    finally:
+        waiting.empty()
     return True
 
 
@@ -105,12 +125,29 @@ def ask_anyway(conversation: list[Turn]) -> None:
         st.session_state.error = f"There is no answer, something went wrong: {str(e)[:300]}"
 
 
+def try_again(conversation: list[Turn]) -> None:
+    """Only the language model: the excerpts are there."""
+    last = conversation[-1].answer
+    conversation[-1].answer = write_answer(last.question, last.hits)
+
+
+def show_excerpt(h: Hit) -> None:
+    relevance = "" if h.relevance is None else f", relevance {h.relevance:.1f}"
+    st.markdown(f"**{plain(h.citation)}** similarity {h.similarity:.2f}{relevance}")
+    st.text(h.text)
+
+
 def show_turn(conversation: list[Turn], number: int, turn: Turn) -> None:
     result = turn.answer
     st.markdown(f"##### {without_links(turn.typed)}")
     if result.question != turn.typed:
         st.caption(f"Searched for: {without_links(result.question)}")
-    st.markdown(without_links(result.text))
+    if result.failed:
+        st.error(plain(f"The language model gave no answer. Below is what was found in the documents. The reason: {result.failed}"))
+        if turn is conversation[-1]:
+            st.button("Try again", on_click=try_again, args=[conversation])
+    else:
+        st.markdown(without_links(result.text))
     if result.held_back:
         st.caption(plain(f"The language model wasn't asked: {result.held_back}. This can be wrong, a typo is enough."))
         if turn is conversation[-1]:
@@ -125,11 +162,9 @@ def show_turn(conversation: list[Turn], number: int, turn: Turn) -> None:
                     open_page(hit, [h.text for h in result.hits if h.citation == citation])
     if result.unsupported_citations:
         st.warning("Citations not among the retrieved excerpts: " + plain(", ".join(result.unsupported_citations)))
-    with st.expander(f"Retrieved excerpts ({len(result.hits)})"):
+    with st.expander(f"Retrieved excerpts ({len(result.hits)})", expanded=bool(result.failed)):
         for i, h in enumerate(result.hits):
-            relevance = "" if h.relevance is None else f", relevance {h.relevance:.1f}"
-            st.markdown(f"**{plain(h.citation)}** similarity {h.similarity:.2f}{relevance}")
-            st.text(h.text)
+            show_excerpt(h)
             if st.button("Show on the page", key=f"excerpt {number} {i}", icon=":material/find_in_page:"):
                 open_page(h, [h.text])
 
@@ -232,7 +267,7 @@ all_documents = list_documents()
 try:
     model = "Answers by {} ({})".format(*pick_provider())
 except SystemExit as e:
-    model = f"{e} Until then you can manage documents, but not get answers."
+    model = f"{e} Until then you can manage documents, and see what is found for a question, but not get answers."
 st.caption(plain(model))
 
 tabs = st.tabs(["Ask", "Documents"])

@@ -2,6 +2,7 @@
 
 import re
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from . import config
@@ -35,6 +36,7 @@ class Answer:
     hits: list[Hit]  # what was retrieved (and shown to the LLM, unless nothing was relevant)
     used_llm: bool
     held_back: str | None = None  # why the LLM wasn't asked; ask(..., ask_anyway=True) asks it
+    failed: str | None = None  # why there is no text although the LLM should have written one; the hits are there
     question: str = ""  # what was searched for; for a follow-up, the question the LLM made of it
 
     @property
@@ -109,12 +111,21 @@ def reason_to_hold_back(question: str, hits: list[Hit]) -> str | None:
     return f"no excerpt seems to be about the question (the best {name} is {best:.2f}, the limit {limit:g})"
 
 
-def ask(question: str, k: int = config.TOP_K, ask_anyway: bool = False, earlier: list[Answer] | None = None) -> Answer:
+def ask(
+    question: str,
+    k: int = config.TOP_K,
+    ask_anyway: bool = False,
+    earlier: list[Answer] | None = None,
+    on_found: Callable[[Answer], None] | None = None,
+) -> Answer:
     """With `earlier` answers, the question may refer to them. They only help to understand the question:
     the answer comes from excerpts found for it, like any other.
 
     `ask_anyway` asks the LLM even if the documents don't seem to cover the question: the check
-    can be wrong, for example about a misspelt question, so the user has the last word."""
+    can be wrong, for example about a misspelt question, so the user has the last word.
+
+    The search takes a moment, the LLM seconds, or it is down. So `on_found` gets the excerpts before the LLM is asked
+    (as an answer without a text), and if there is no reply, the excerpts are returned with the reason in `failed`."""
     question = standalone(question, earlier) if earlier and question.strip() else question
     hits = search(question, k)
     if not hits:
@@ -123,7 +134,20 @@ def ask(question: str, k: int = config.TOP_K, ask_anyway: bool = False, earlier:
     if reason:
         return Answer(config.NOT_FOUND, hits, used_llm=False, question=question, held_back=reason)
 
-    text = complete(*build_prompt(question, hits))
+    if on_found:
+        on_found(Answer("", hits, used_llm=False, question=question, failed="The language model hasn't replied yet."))
+    return write_answer(question, hits)
+
+
+def write_answer(question: str, hits: list[Hit]) -> Answer:
+    """Ask the LLM about excerpts that were found before."""
+    try:
+        text = complete(*build_prompt(question, hits))
+    except (Exception, SystemExit) as e:  # overloaded, no connection, a wrong API key or none, ...
+        reason = getattr(e, "message", None) or str(e) or type(e).__name__  # the providers' own text, without the JSON around it
+        return Answer("", hits, used_llm=False, question=question, failed=str(reason)[:300])
+    if not text:
+        return Answer("", hits, used_llm=True, question=question, failed="The language model's reply was empty.")
     if text.lower().startswith(config.NOT_FOUND.rstrip(".").lower()):
         text = config.NOT_FOUND  # drop any rambling after the refusal
     return Answer(text, hits, used_llm=True, question=question)

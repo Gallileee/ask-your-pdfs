@@ -168,6 +168,8 @@ def check_answers(data: dict, k: int) -> int:
         if "must_mention" not in item:
             continue
         answer = ask(item["question"], k)
+        if answer.failed:
+            raise SystemExit(f"The LLM gave no answer: {answer.failed}")
         pages = {f"[{a['file']}, p. {a['page']}]" for a in item["answers"]}
         checks = {
             "cites expected page": bool(pages & set(answer.citations)),
@@ -180,6 +182,8 @@ def check_answers(data: dict, k: int) -> int:
         print("        " + ", ".join(f"{name}: {'yes' if v else 'NO'}" for name, v in checks.items()))
     for question in (q for group in data["unanswerable"].values() for q in group):
         answer = ask(question, k)
+        if answer.failed:
+            raise SystemExit(f"The LLM gave no answer: {answer.failed}")
         ok = answer.text == config.NOT_FOUND
         failures += not ok
         how = "ANSWERED" if not ok else "refused by the LLM" if answer.used_llm else "held back"
