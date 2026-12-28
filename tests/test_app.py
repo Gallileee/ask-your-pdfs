@@ -147,6 +147,7 @@ def test_without_an_api_key_documents_still_work(app, library, monkeypatch):
     button(app, "Ask").click().run()
     assert not app.exception
     assert "No API key found" in text(app.error)
+    assert "quick brown fox" in app.expander[0].text[0].value
 
 
 CATS = make_pdf("Cats sleep for most of the day and night.")
@@ -216,3 +217,57 @@ def test_a_follow_up_that_fails_keeps_the_conversation_and_the_question(app, mon
     assert "something went wrong: division by zero" in text(app.error)
     assert "It jumps" in text(app.markdown)
     assert app.text_input[1].value == "And the dog?"
+
+
+def overloaded(*a):
+    raise RuntimeError("503 UNAVAILABLE. This model is currently experiencing high demand.")
+
+
+def test_without_a_reply_the_excerpts_stay_and_trying_again_does_not_search_again(app, monkeypatch):
+    add(app, ("fox.pdf", FOX))
+    monkeypatch.setattr(rag.answer, "complete", overloaded)
+    ask(app, "What does the fox do?")
+    assert not app.exception
+    assert "gave no answer" in text(app.error) and "503 UNAVAILABLE" in text(app.error)
+    assert "quick brown fox" in app.expander[0].text[0].value
+    assert app.expander[0].proto.expanded
+    button(app, "Show on the page").click().run()
+    assert len(app.get("image")) == 1
+
+    monkeypatch.setattr(rag.answer, "search", lambda *a: pytest.fail("searched again"))
+    button(app, "Try again").click().run()  # still down
+    assert "503 UNAVAILABLE" in text(app.error)
+    monkeypatch.setattr(rag.answer, "complete", lambda *a: "It jumps [fox.pdf, p. 1].")
+    button(app, "Try again").click().run()
+    assert "It jumps" in text(app.markdown)
+    assert not app.error and "Try again" not in [b.label for b in app.button]
+
+
+def test_the_excerpts_are_there_before_the_language_model_replies(app, monkeypatch):
+    add(app, ("fox.pdf", FOX))
+    kept = []
+
+    def reply(*a):
+        import streamlit as st
+
+        kept.extend(st.session_state.conversation)
+        return "It jumps [fox.pdf, p. 1]."
+
+    monkeypatch.setattr(rag.answer, "complete", reply)
+    ask(app, "What does the fox do?")
+    assert len(kept) == 1 and "quick brown fox" in kept[0].answer.hits[0].text
+    assert text(app.markdown).count("What does the fox do?") == 1
+    assert "is writing the answer" not in text(app.caption)
+
+
+def test_a_follow_up_without_a_reply_keeps_its_excerpts_too(app, monkeypatch):
+    add(app, ("fox.pdf", FOX))
+    monkeypatch.setattr(rag.answer, "complete", lambda *a: "It jumps [fox.pdf, p. 1].")
+    ask(app, "What does the fox do?")
+    monkeypatch.setattr(rag.answer, "complete", lambda system, user: "And the dog?" if "Rewrite" in system else overloaded())
+    app.text_input[1].set_value("And the dog?")
+    button(app, "Ask follow-up").click().run()
+    assert not app.exception
+    assert "It jumps" in text(app.markdown) and "And the dog?" in text(app.markdown)
+    assert "503 UNAVAILABLE" in text(app.error)
+    assert [b.label for b in app.button].count("Try again") == 1

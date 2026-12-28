@@ -86,7 +86,9 @@ Web UI:
 streamlit run app.py
 ```
 
-Opens <http://localhost:8501> with a question box, a slider for the number of excerpts and an expandable list of what was retrieved. Without an API key you can still manage the documents.
+Opens <http://localhost:8501> with a question box, a slider for the number of excerpts and an expandable list of what was retrieved. Without an API key you can still manage the documents and see what is found for a question.
+
+The excerpts appear as soon as they are found, while the language model is still writing. If it is overloaded, can't be reached or has no key, they stay, with the reason and a *Try again* button that asks the model without searching again. The command line prints the excerpts in that case and exits with 1; the MCP server returns them with the reason in `failed`. Each question is tried three times, and a Gemini call that gets no reply is given up after 60 seconds.
 
 ### Checking the source
 
@@ -203,7 +205,7 @@ The two default models run on a small implementation of BERT ([rag/bert.py](rag/
 | --- | --- |
 | `list_documents` | indexed files and their chunk counts |
 | `search_documents(query, k)` | the most relevant excerpts with `[file, p. N]` citations, similarity and the reranker's score. No API key needed: the agent reads the excerpts and answers itself. |
-| `ask_documents(question, k, ask_anyway)` | a grounded answer with citations, the citation check and the excerpts it was based on, or "I don't know". If the LLM wasn't asked, `held_back` says why, and `ask_anyway` asks it. |
+| `ask_documents(question, k, ask_anyway)` | a grounded answer with citations, the citation check and the excerpts it was based on, or "I don't know". If the LLM wasn't asked, `held_back` says why, and `ask_anyway` asks it. If it didn't reply, `failed` says why. |
 
 All three are marked read-only. Register the server with **Claude Code**:
 
@@ -326,7 +328,7 @@ ruff check .
 
 The browser version has its own, in `web/`: `npm run lint`, `npm test`, `npm run evaluate`, and after `npm run build` also `npm run test:e2e` (with `E2E_CHANNEL=msedge` or `chrome` it uses the installed browser).
 
-The unit tests need no model and no API key. They cover cleaning and chunking, BM25 ranking, citation checking, the evaluation set and the quality gate, blank questions, and PDFs that are empty, damaged, password-protected or scanned. [`tests/test_library.py`](tests/test_library.py) adds and removes documents in a real Chroma index, with hostile files and names, failures at every step, uploads at the same time and changes from another process. [`tests/test_incremental.py`](tests/test_incremental.py) checks that an updated index is the same as one built from scratch, [`tests/test_view.py`](tests/test_view.py) that excerpts are marked where they stand. [`tests/test_bert.py`](tests/test_bert.py) compares the models with sentence-transformers and needs them downloaded. [`tests/test_app.py`](tests/test_app.py) clicks through the web UI with Streamlit's AppTest. [`tests/test_mcp_server.py`](tests/test_mcp_server.py) starts the MCP server over stdio and calls its tools through a real MCP client; it is skipped until you have built the index with `python ingest.py`.
+The unit tests need no model and no API key. They cover cleaning and chunking, BM25 ranking, citation checking, the evaluation set and the quality gate, blank questions, and PDFs that are empty, damaged, password-protected or scanned. [`tests/test_library.py`](tests/test_library.py) adds and removes documents in a real Chroma index, with hostile files and names, failures at every step, uploads at the same time and changes from another process. [`tests/test_incremental.py`](tests/test_incremental.py) checks that an updated index is the same as one built from scratch, [`tests/test_view.py`](tests/test_view.py) that excerpts are marked where they stand. [`tests/test_bert.py`](tests/test_bert.py) compares the models with sentence-transformers and needs them downloaded. [`tests/test_no_reply.py`](tests/test_no_reply.py) covers an LLM that is down, silent or has no key. [`tests/test_app.py`](tests/test_app.py) clicks through the web UI with Streamlit's AppTest. [`tests/test_mcp_server.py`](tests/test_mcp_server.py) starts the MCP server over stdio and calls its tools through a real MCP client; it is skipped until you have built the index with `python ingest.py`.
 
 ## Project structure
 

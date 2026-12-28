@@ -10,6 +10,7 @@ DEFAULT_MODELS = {
     "openai": "gpt-6-luna",
     "gemini": "gemini-3.6-flash",
 }
+TIMEOUT = 60  # seconds for one attempt; without it, a Gemini server that accepts the request and stays silent is waited for forever
 KEY_VARS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY"}
 
 
@@ -46,7 +47,8 @@ def _call(provider: str, model: str, system: str, user: str) -> str:
 
     # Keep the client in a `with` block: a temporary Client gets garbage-collected
     # (closing its HTTP session) before the request is sent.
-    with genai.Client(api_key=os.environ["GEMINI_API_KEY"]) as client:
+    options = types.HttpOptions(timeout=TIMEOUT * 1000)
+    with genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options=options) as client:
         resp = client.models.generate_content(
             model=model, contents=user, config=types.GenerateContentConfig(system_instruction=system, temperature=0)
         )

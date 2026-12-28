@@ -52,6 +52,7 @@ class GroundedAnswer(TypedDict):
     unsupported_citations: list[str]
     answered_from_documents: bool
     held_back: str | None
+    failed: str | None
     excerpts: list[Excerpt]
 
 
@@ -96,7 +97,8 @@ def ask_documents(question: str, k: int = config.TOP_K, ask_anyway: bool = False
     [file, p. N] citation; if the documents don't contain the answer, the answer is
     "I don't know based on the provided documents.". Calls the configured LLM, unless no excerpt
     seems to be about the question: then `held_back` says why. That check can be wrong. Look at
-    the excerpts, correct the spelling, or set `ask_anyway` to ask the LLM all the same."""
+    the excerpts, correct the spelling, or set `ask_anyway` to ask the LLM all the same. If the LLM
+    can't be reached, `answer` is empty and `failed` says why: answer from the excerpts yourself."""
     from rag.answer import ask
 
     result = ask(question, max(1, min(k, 20)), ask_anyway)
@@ -104,8 +106,9 @@ def ask_documents(question: str, k: int = config.TOP_K, ask_anyway: bool = False
         answer=result.text,
         citations=result.citations,
         unsupported_citations=result.unsupported_citations,
-        answered_from_documents=result.text != config.NOT_FOUND,
+        answered_from_documents=not result.failed and result.text != config.NOT_FOUND,
         held_back=result.held_back,
+        failed=result.failed,
         excerpts=[_excerpt(h) for h in result.hits],
     )
 

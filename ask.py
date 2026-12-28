@@ -16,6 +16,11 @@ def answer_one(question: str, k: int, show_context: bool, ask_anyway: bool = Fal
     result = ask(question, k, ask_anyway, earlier)
     if result.question != question:
         print(f"\nSearched for: {result.question}")
+    if result.failed:
+        print(f"\nThe LLM gave no answer: {result.failed}\nThis is what was found in the documents:\n")
+        for h in result.hits:
+            print(f"{h.citation}\n{h.text}\n")
+        return result
     print(f"\n{result.text}\n")
     if result.held_back:
         print(f"The LLM wasn't asked: {result.held_back}.")
@@ -43,8 +48,11 @@ def main() -> None:
 
     k = args.k or config.TOP_K
     if args.question:
-        if answer_one(" ".join(args.question), k, args.show_context, args.ask_anyway).held_back:
+        result = answer_one(" ".join(args.question), k, args.show_context, args.ask_anyway)
+        if result.held_back:
             print("Check the spelling, or add --ask-anyway.")
+        if result.failed:
+            sys.exit(1)
         return
 
     print("Ask a question about the PDFs (empty line or Ctrl+C to quit).")
