@@ -62,7 +62,7 @@ To use your own documents, add them in the [web UI](#adding-documents), or put P
 Indexed 678 chunks from 5 of 5 PDFs into ...\chroma_db
 ```
 
-On a laptop, the four samples take 53 seconds the first time and 1.6 seconds when nothing has changed. What counts is the content of the file, the models, the chunk sizes, the pypdf version and the code that reads PDFs; if one of them changes, the document is indexed again. `python ingest.py --rebuild` starts from scratch, for example when the index is damaged.
+On a desktop computer (Core i7-14700K), the four samples take 14 seconds the first time, a third of it for reading the PDFs, and less than two seconds when nothing has changed. What counts is the content of the file, the models, the chunk sizes, the pypdf version and the code that reads PDFs; if one of them changes, the document is indexed again. `python ingest.py --rebuild` starts from scratch, for example when the index is damaged.
 
 ## Asking questions
 
@@ -146,6 +146,8 @@ Questions that are **not** answered by the corpus:
 1. *Semantic search*: the question (with bge's query instruction prefix) is embedded and the closest chunks by cosine similarity are taken.
 2. *Keyword search*: BM25 over the same chunks, so a passage that contains the exact words of the question is found even if its embedding is not close.
 3. *Reranking*: the candidates from both are scored by a cross-encoder, which reads the question and the passage together, and the top-k (default 5) are kept.
+
+The two default models run on a small implementation of BERT ([rag/bert.py](rag/bert.py)), because importing `sentence-transformers` took most of the time until the first answer, and because it pads all passages of a batch to the longest one. The results are the same up to rounding, which a test in CI checks. Any other model you set in `.env` runs on `sentence-transformers`.
 
 `SEARCH_MODE` switches between `vector` (step 1 only), `hybrid` (steps 1 + 2 merged with reciprocal rank fusion) and `rerank` (all three, the default).
 
@@ -283,7 +285,7 @@ pytest
 ruff check .
 ```
 
-The unit tests need no model and no API key. They cover cleaning and chunking, BM25 ranking, citation checking, the evaluation set and the quality gate, blank questions, and PDFs that are empty, damaged, password-protected or scanned. [`tests/test_library.py`](tests/test_library.py) adds and removes documents in a real Chroma index, with hostile files and names, failures at every step, uploads at the same time and changes from another process. [`tests/test_incremental.py`](tests/test_incremental.py) checks that an updated index is the same as one built from scratch, [`tests/test_view.py`](tests/test_view.py) that excerpts are marked where they stand. [`tests/test_app.py`](tests/test_app.py) clicks through the web UI with Streamlit's AppTest. [`tests/test_mcp_server.py`](tests/test_mcp_server.py) starts the MCP server over stdio and calls its tools through a real MCP client; it is skipped until you have built the index with `python ingest.py`.
+The unit tests need no model and no API key. They cover cleaning and chunking, BM25 ranking, citation checking, the evaluation set and the quality gate, blank questions, and PDFs that are empty, damaged, password-protected or scanned. [`tests/test_library.py`](tests/test_library.py) adds and removes documents in a real Chroma index, with hostile files and names, failures at every step, uploads at the same time and changes from another process. [`tests/test_incremental.py`](tests/test_incremental.py) checks that an updated index is the same as one built from scratch, [`tests/test_view.py`](tests/test_view.py) that excerpts are marked where they stand. [`tests/test_bert.py`](tests/test_bert.py) compares the models with sentence-transformers and needs them downloaded. [`tests/test_app.py`](tests/test_app.py) clicks through the web UI with Streamlit's AppTest. [`tests/test_mcp_server.py`](tests/test_mcp_server.py) starts the MCP server over stdio and calls its tools through a real MCP client; it is skipped until you have built the index with `python ingest.py`.
 
 ## Project structure
 
@@ -304,6 +306,7 @@ rag/ingest.py      a folder of PDFs -> Chroma
 rag/library.py     add, list and remove single PDFs
 rag/view.py        a PDF page as a picture with the excerpts marked
 rag/store.py       embeddings, Chroma, BM25, hybrid search, reranking
+rag/bert.py        runs the two default models directly on torch
 rag/answer.py      prompt, LLM call, citations
 rag/llm.py         Gemini / OpenAI / Anthropic client
 pdfs/              sample documents

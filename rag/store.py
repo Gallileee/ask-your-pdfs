@@ -11,6 +11,7 @@ import threading
 import time
 import uuid
 from collections import Counter
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
@@ -36,17 +37,79 @@ class Hit:
         return f"[{self.source}, p. {self.page}]"
 
 
+# ---------- the models ----------
+
+# These run on rag.bert, which starts several times faster than sentence-transformers and gives the same results.
+DIRECT = {
+    ("BAAI/bge-small-en-v1.5", "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"),
+    ("cross-encoder/ms-marco-MiniLM-L-6-v2", "233902d25c440f23af6f7d6e94d2946bac0bee0a"),
+}
+_loading = threading.Lock()  # a question can come while warm_up is still loading
+
+
 @lru_cache(maxsize=1)
-def _model():
+def _load_embedder() -> Callable[[list[str]], list[list[float]]]:
     # Imported lazily: loading torch takes a few seconds.
+    if (config.EMBED_MODEL, config.EMBED_REVISION) in DIRECT:
+        from .bert import Bert
+
+        return Bert(config.EMBED_MODEL, config.EMBED_REVISION).embed
     from sentence_transformers import SentenceTransformer
 
-    return SentenceTransformer(config.EMBED_MODEL, revision=config.EMBED_REVISION)
+    model = SentenceTransformer(config.EMBED_MODEL, revision=config.EMBED_REVISION)
+    return _on_all_cores(lambda texts: model.encode(texts, normalize_embeddings=True, batch_size=32).tolist())
+
+
+@lru_cache(maxsize=1)
+def _load_reranker() -> Callable[[list[tuple[str, str]]], list[float]]:
+    if (config.RERANK_MODEL, config.RERANK_REVISION) in DIRECT:
+        from .bert import Bert
+
+        return Bert(config.RERANK_MODEL, config.RERANK_REVISION).relevance
+    from sentence_transformers import CrossEncoder
+
+    model = CrossEncoder(config.RERANK_MODEL, revision=config.RERANK_REVISION)
+    return _on_all_cores(lambda pairs: model.predict(pairs).tolist())
+
+
+def _on_all_cores(run: Callable) -> Callable:
+    from .bert import use_all_cores
+
+    def on_all_cores(texts: list) -> list:
+        use_all_cores()
+        return run(texts)
+
+    return on_all_cores
 
 
 def embed(texts: list[str]) -> list[list[float]]:
     # Normalized vectors make cosine distance well-behaved (range 0..2).
-    return _model().encode(texts, normalize_embeddings=True, batch_size=32).tolist()
+    with _loading:
+        model = _load_embedder()
+    return model(texts)
+
+
+def relevance(question: str, texts: list[str]) -> list[float]:
+    with _loading:
+        model = _load_reranker()
+    return model([(question, text) for text in texts])
+
+
+@lru_cache(maxsize=1)  # once per process
+def warm_up() -> None:
+    """Get what a search needs ready in the background, so that the first question doesn't wait for it."""
+
+    def load() -> None:
+        try:
+            embed(["warm up"])
+            if config.SEARCH_MODE == "rerank":
+                relevance("warm up", ["warm up"])
+            if config.SEARCH_MODE != "vector":
+                keyword_ranking("warm up", 1)
+        except Exception:  # no connection for the download, for example; the question will say so
+            pass
+
+    threading.Thread(target=load, name="warm-up", daemon=True).start()
 
 
 _PROCESS = uuid.uuid4().hex  # marks the changes made by this process
@@ -58,7 +121,7 @@ def _client():
     """Chroma keeps parts of the index in memory and doesn't notice when another process changes
     it: searches then fail or miss documents. So the index is opened again after such a change."""
     global _opened
-    version = _version()
+    version = index_version()
     with _open_lock:
         if _opened is None or not (version == _opened[1] or version.startswith(_PROCESS)):
             SharedSystemClient.clear_system_cache()  # searches still running keep the old one
@@ -130,7 +193,7 @@ def index_change():
 def settle(timeout: float = 30) -> None:
     """Before reading: wait for a change that is going on, and tidy up after one that was interrupted."""
     deadline = time.monotonic() + timeout
-    while _version().endswith(CHANGING) and time.monotonic() < deadline:
+    while index_version().endswith(CHANGING) and time.monotonic() < deadline:
         try:
             with index_lock(timeout=0.2):
                 tidy_up()
@@ -142,7 +205,7 @@ def settle(timeout: float = 30) -> None:
 def tidy_up() -> None:
     """After an interrupted change: take documents that are only partly in the index out of it.
     Their files stay. The caller holds index_lock, so no change can be going on."""
-    if not _version().endswith(CHANGING):
+    if not index_version().endswith(CHANGING):
         return
     with index_change():
         metadatas = get_collection().get(include=["metadatas"])["metadatas"]
@@ -153,7 +216,7 @@ def tidy_up() -> None:
                 get_collection().delete(where={"source": source})
 
 
-def _version() -> str:
+def index_version() -> str:
     try:
         return (config.DB_DIR / "version").read_text(encoding="ascii")
     except OSError:  # an index made before this file existed
@@ -202,7 +265,7 @@ def _keyword_index(version: str) -> tuple[list[str], BM25]:
 
 
 def keyword_ranking(question: str, n: int) -> list[str]:
-    ids, bm25 = _keyword_index(_version())
+    ids, bm25 = _keyword_index(index_version())
     scored = sorted(zip(bm25.scores(question), ids), reverse=True)
     return [chunk_id for score, chunk_id in scored[:n] if score > 0]
 
@@ -231,12 +294,12 @@ def search(question: str, k: int = config.TOP_K, mode: str | None = None) -> lis
     # A change during the search can make it fail or miss documents: look again when that is done.
     for _ in range(4):
         settle()
-        version = _version()
+        version = index_version()
         try:
             hits, error = _search(question, k, mode), None
         except (EmptyIndex, ChromaError) as e:
             hits, error = [], e
-        if _version() == version and not version.endswith(CHANGING):
+        if index_version() == version and not version.endswith(CHANGING):
             break
     if error:
         raise error
@@ -262,9 +325,8 @@ def _search(question: str, k: int, mode: str | None) -> list[Hit]:
     keyword_ids = keyword_ranking(question, pool)
     if mode == "rerank":
         candidates = _hits(list(dict.fromkeys(vector_ids + keyword_ids)), query_vec)
-        scores = _reranker().predict([(question, h.text) for h in candidates])
-        for hit, relevance in zip(candidates, scores):
-            hit.relevance = float(relevance)
+        for hit, score in zip(candidates, relevance(question, [h.text for h in candidates])):
+            hit.relevance = score
         return sorted(candidates, key=lambda h: h.relevance, reverse=True)[:k]
 
     # Reciprocal rank fusion: a chunk ranked high by either method rises to the top;
@@ -274,10 +336,3 @@ def _search(question: str, k: int, mode: str | None) -> list[Hit]:
         for rank, chunk_id in enumerate(ranking, start=1):
             fused[chunk_id] += 1 / (60 + rank)
     return _hits([chunk_id for chunk_id, _ in fused.most_common(k)], query_vec)
-
-
-@lru_cache(maxsize=1)
-def _reranker():
-    from sentence_transformers import CrossEncoder
-
-    return CrossEncoder(config.RERANK_MODEL, revision=config.RERANK_REVISION)

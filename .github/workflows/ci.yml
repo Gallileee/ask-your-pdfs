@@ -68,5 +68,5 @@ jobs:
         run: python ingest.py
       - name: Measure retrieval and compare it with eval/thresholds.json
         run: python evaluate.py --markdown "$GITHUB_STEP_SUMMARY"
-      - name: MCP server test (needs the index)
-        run: pytest tests/test_mcp_server.py
+      - name: Tests that need the models or the index
+        run: pytest tests/test_bert.py tests/test_mcp_server.py
