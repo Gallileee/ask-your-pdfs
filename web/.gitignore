@@ -1,0 +1,7 @@
+node_modules/
+dist/
+public/models/
+public/samples/
+public/pdfjs/
+test-results/
+playwright-report/
