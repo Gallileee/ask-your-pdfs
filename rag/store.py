@@ -57,7 +57,7 @@ def _load_embedder() -> Callable[[list[str]], list[list[float]]]:
     from sentence_transformers import SentenceTransformer
 
     model = SentenceTransformer(config.EMBED_MODEL, revision=config.EMBED_REVISION)
-    return lambda texts: model.encode(texts, normalize_embeddings=True, batch_size=32).tolist()
+    return _on_all_cores(lambda texts: model.encode(texts, normalize_embeddings=True, batch_size=32).tolist())
 
 
 @lru_cache(maxsize=1)
@@ -69,7 +69,17 @@ def _load_reranker() -> Callable[[list[tuple[str, str]]], list[float]]:
     from sentence_transformers import CrossEncoder
 
     model = CrossEncoder(config.RERANK_MODEL, revision=config.RERANK_REVISION)
-    return lambda pairs: model.predict(pairs).tolist()
+    return _on_all_cores(lambda pairs: model.predict(pairs).tolist())
+
+
+def _on_all_cores(run: Callable) -> Callable:
+    from .bert import use_all_cores
+
+    def on_all_cores(texts: list) -> list:
+        use_all_cores()
+        return run(texts)
+
+    return on_all_cores
 
 
 def embed(texts: list[str]) -> list[list[float]]:

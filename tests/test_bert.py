@@ -38,3 +38,44 @@ def test_relevance_is_that_of_sentence_transformers():
     pairs = [(question, text) for question in TEXTS for text in TEXTS]  # also a question that is too long
     theirs = CrossEncoder(config.RERANK_MODEL, revision=config.RERANK_REVISION).predict(pairs)
     closest(Bert(config.RERANK_MODEL, config.RERANK_REVISION).relevance(pairs), theirs.tolist())
+
+
+def test_another_model_still_gets_all_the_cores(monkeypatch):
+    # rag.bert's threads work on one core each, which torch then takes as the setting for every new thread.
+    import threading
+
+    import sentence_transformers
+    import torch
+
+    from rag import store
+
+    used = []
+
+    class Model:
+        def __init__(self, *args, **kwargs): ...
+
+        def encode(self, texts, **kwargs):
+            used.append(torch.get_num_threads())
+            return torch.zeros(len(texts), 3)
+
+        def predict(self, pairs):
+            used.append(torch.get_num_threads())
+            return torch.zeros(len(pairs))
+
+    cores = torch.get_num_threads()
+    monkeypatch.setattr(sentence_transformers, "SentenceTransformer", Model)
+    monkeypatch.setattr(sentence_transformers, "CrossEncoder", Model)
+    monkeypatch.setattr(config, "EMBED_MODEL", "another/embedder")
+    monkeypatch.setattr(config, "RERANK_MODEL", "another/reranker")
+    store._load_embedder.cache_clear()
+    store._load_reranker.cache_clear()
+    try:
+        Bert("BAAI/bge-small-en-v1.5", config.EMBED_REVISION).embed(["two", "texts"])
+        for ask in (lambda: store.embed(["a"]), lambda: store.relevance("a", ["b"])):
+            thread = threading.Thread(target=ask)
+            thread.start()
+            thread.join()
+    finally:
+        store._load_embedder.cache_clear()
+        store._load_reranker.cache_clear()
+    assert used == [cores, cores]

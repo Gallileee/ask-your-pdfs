@@ -16,7 +16,14 @@ from huggingface_hub import hf_hub_download
 from safetensors.torch import load_file
 from tokenizers import Tokenizer
 
+_CORES = torch.get_num_threads()
 _pool = ThreadPoolExecutor(os.cpu_count(), "bert", initializer=torch.set_num_threads, initargs=(1,))
+
+
+def use_all_cores() -> None:
+    """For a model run by sentence-transformers: torch takes the pool's one core for the setting of every
+    thread started after it."""
+    torch.set_num_threads(_CORES)
 
 
 class Bert:
@@ -58,7 +65,7 @@ class Bert:
             return job(self._first_token(encoding)).tolist()
 
         encodings = self.tokenizer.encode_batch(texts)
-        if len(texts) == 1:  # a question: here it can have all the cores
+        if len(texts) == 1:  # a question: no need for the pool
             return [one(encodings[0])]
         order = sorted(range(len(texts)), key=lambda i: -len(encodings[i].ids))  # the longest first: none is left for the end
         results = dict(zip(order, _pool.map(one, [encodings[i] for i in order])))
