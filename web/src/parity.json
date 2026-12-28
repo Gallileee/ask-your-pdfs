@@ -1,0 +1,318 @@
+{
+ "clean": [
+  {
+   "text": "The \ufb01rst  step of the al-\ngorithm\n\nis   simple.",
+   "result": "The first step of the algorithm is simple."
+  },
+  {
+   "text": "state-of-the-art results",
+   "result": "state-of-the-art results"
+  },
+  {
+   "text": "P\u0159\u00edli\u0161 \u017elu\u0165ou\u010dk\u00fd k\u016f\u0148 \u00fap\u011bl \u010f\u00e1bel-\nsk\u00e9 \u00f3dy.\u0000 \u00bd \u2460",
+   "result": "P\u0159\u00edli\u0161 \u017elu\u0165ou\u010dk\u00fd k\u016f\u0148 \u00fap\u011bl \u010f\u00e1belsk\u00e9 \u00f3dy. 1\u20442 1"
+  },
+  {
+   "text": "  \t\n ",
+   "result": ""
+  }
+ ],
+ "split": [
+  {
+   "text": "One sentence. Another one.",
+   "size": 800,
+   "overlap": 150,
+   "result": [
+    "One sentence. Another one."
+   ]
+  },
+  {
+   "text": "Sentence 0 talks about topic 0! Sentence 1 talks about topic 4. Sentence 2 talks about topic 8. Sentence 3 talks about topic 1. Sentence 4 talks about topic 5. Sentence 5 talks about topic 9! Sentence 6 talks about topic 2. Sentence 7 talks about topic 6. Sentence 8 talks about topic 10. Sentence 9 talks about topic 3. Sentence 10 talks about topic 7! Sentence 11 talks about topic 0. Sentence 12 talks about topic 4. Sentence 13 talks about topic 8. Sentence 14 talks about topic 1. Sentence 15 talks about topic 5! Sentence 16 talks about topic 9. Sentence 17 talks about topic 2. Sentence 18 talks about topic 6. Sentence 19 talks about topic 10. Sentence 20 talks about topic 3! Sentence 21 talks about topic 7. Sentence 22 talks about topic 0. Sentence 23 talks about topic 4. Sentence 24 talks about topic 8. Sentence 25 talks about topic 1! Sentence 26 talks about topic 5. Sentence 27 talks about topic 9. Sentence 28 talks about topic 2. Sentence 29 talks about topic 6. Sentence 30 talks about topic 10! Sentence 31 talks about topic 3. Sentence 32 talks about topic 7. Sentence 33 talks about topic 0. Sentence 34 talks about topic 4. Sentence 35 talks about topic 8! Sentence 36 talks about topic 1. Sentence 37 talks about topic 5. Sentence 38 talks about topic 9. Sentence 39 talks about topic 2. Sentence 40 talks about topic 6! Sentence 41 talks about topic 10. Sentence 42 talks about topic 3. Sentence 43 talks about topic 7. Sentence 44 talks about topic 0. Sentence 45 talks about topic 4! Sentence 46 talks about topic 8. Sentence 47 talks about topic 1. Sentence 48 talks about topic 5. Sentence 49 talks about topic 9. Sentence 50 talks about topic 2! Sentence 51 talks about topic 6. Sentence 52 talks about topic 10. Sentence 53 talks about topic 3. Sentence 54 talks about topic 7. Sentence 55 talks about topic 0! Sentence 56 talks about topic 4. Sentence 57 talks about topic 8. Sentence 58 talks about topic 1. Sentence 59 talks about topic 5.",
+   "size": 300,
+   "overlap": 60,
+   "result": [
+    "Sentence 0 talks about topic 0! Sentence 1 talks about topic 4. Sentence 2 talks about topic 8. Sentence 3 talks about topic 1. Sentence 4 talks about topic 5. Sentence 5 talks about topic 9! Sentence 6 talks about topic 2. Sentence 7 talks about topic 6. Sentence 8 talks about topic 10.",
+    "Sentence 8 talks about topic 10. Sentence 9 talks about topic 3. Sentence 10 talks about topic 7! Sentence 11 talks about topic 0. Sentence 12 talks about topic 4. Sentence 13 talks about topic 8. Sentence 14 talks about topic 1. Sentence 15 talks about topic 5! Sentence 16 talks about topic 9.",
+    "Sentence 16 talks about topic 9. Sentence 17 talks about topic 2. Sentence 18 talks about topic 6. Sentence 19 talks about topic 10. Sentence 20 talks about topic 3! Sentence 21 talks about topic 7. Sentence 22 talks about topic 0. Sentence 23 talks about topic 4. Sentence 24 talks about topic 8.",
+    "Sentence 24 talks about topic 8. Sentence 25 talks about topic 1! Sentence 26 talks about topic 5. Sentence 27 talks about topic 9. Sentence 28 talks about topic 2. Sentence 29 talks about topic 6. Sentence 30 talks about topic 10! Sentence 31 talks about topic 3. Sentence 32 talks about topic 7.",
+    "Sentence 32 talks about topic 7. Sentence 33 talks about topic 0. Sentence 34 talks about topic 4. Sentence 35 talks about topic 8! Sentence 36 talks about topic 1. Sentence 37 talks about topic 5. Sentence 38 talks about topic 9. Sentence 39 talks about topic 2. Sentence 40 talks about topic 6!",
+    "Sentence 40 talks about topic 6! Sentence 41 talks about topic 10. Sentence 42 talks about topic 3. Sentence 43 talks about topic 7. Sentence 44 talks about topic 0. Sentence 45 talks about topic 4! Sentence 46 talks about topic 8. Sentence 47 talks about topic 1. Sentence 48 talks about topic 5.",
+    "Sentence 48 talks about topic 5. Sentence 49 talks about topic 9. Sentence 50 talks about topic 2! Sentence 51 talks about topic 6. Sentence 52 talks about topic 10. Sentence 53 talks about topic 3. Sentence 54 talks about topic 7. Sentence 55 talks about topic 0! Sentence 56 talks about topic 4.",
+    "Sentence 56 talks about topic 4. Sentence 57 talks about topic 8. Sentence 58 talks about topic 1. Sentence 59 talks about topic 5."
+   ]
+  },
+  {
+   "text": "Sentence 0 talks about topic 0! Sentence 1 talks about topic 4. Sentence 2 talks about topic 8. Sentence 3 talks about topic 1. Sentence 4 talks about topic 5. Sentence 5 talks about topic 9! Sentence 6 talks about topic 2. Sentence 7 talks about topic 6. Sentence 8 talks about topic 10. Sentence 9 talks about topic 3. Sentence 10 talks about topic 7! Sentence 11 talks about topic 0. Sentence 12 talks about topic 4. Sentence 13 talks about topic 8. Sentence 14 talks about topic 1. Sentence 15 talks about topic 5! Sentence 16 talks about topic 9. Sentence 17 talks about topic 2. Sentence 18 talks about topic 6. Sentence 19 talks about topic 10. Sentence 20 talks about topic 3! Sentence 21 talks about topic 7. Sentence 22 talks about topic 0. Sentence 23 talks about topic 4. Sentence 24 talks about topic 8. Sentence 25 talks about topic 1! Sentence 26 talks about topic 5. Sentence 27 talks about topic 9. Sentence 28 talks about topic 2. Sentence 29 talks about topic 6. Sentence 30 talks about topic 10! Sentence 31 talks about topic 3. Sentence 32 talks about topic 7. Sentence 33 talks about topic 0. Sentence 34 talks about topic 4. Sentence 35 talks about topic 8! Sentence 36 talks about topic 1. Sentence 37 talks about topic 5. Sentence 38 talks about topic 9. Sentence 39 talks about topic 2. Sentence 40 talks about topic 6! Sentence 41 talks about topic 10. Sentence 42 talks about topic 3. Sentence 43 talks about topic 7. Sentence 44 talks about topic 0. Sentence 45 talks about topic 4! Sentence 46 talks about topic 8. Sentence 47 talks about topic 1. Sentence 48 talks about topic 5. Sentence 49 talks about topic 9. Sentence 50 talks about topic 2! Sentence 51 talks about topic 6. Sentence 52 talks about topic 10. Sentence 53 talks about topic 3. Sentence 54 talks about topic 7. Sentence 55 talks about topic 0! Sentence 56 talks about topic 4. Sentence 57 talks about topic 8. Sentence 58 talks about topic 1. Sentence 59 talks about topic 5.",
+   "size": 800,
+   "overlap": 150,
+   "result": [
+    "Sentence 0 talks about topic 0! Sentence 1 talks about topic 4. Sentence 2 talks about topic 8. Sentence 3 talks about topic 1. Sentence 4 talks about topic 5. Sentence 5 talks about topic 9! Sentence 6 talks about topic 2. Sentence 7 talks about topic 6. Sentence 8 talks about topic 10. Sentence 9 talks about topic 3. Sentence 10 talks about topic 7! Sentence 11 talks about topic 0. Sentence 12 talks about topic 4. Sentence 13 talks about topic 8. Sentence 14 talks about topic 1. Sentence 15 talks about topic 5! Sentence 16 talks about topic 9. Sentence 17 talks about topic 2. Sentence 18 talks about topic 6. Sentence 19 talks about topic 10. Sentence 20 talks about topic 3! Sentence 21 talks about topic 7. Sentence 22 talks about topic 0. Sentence 23 talks about topic 4.",
+    "Sentence 20 talks about topic 3! Sentence 21 talks about topic 7. Sentence 22 talks about topic 0. Sentence 23 talks about topic 4. Sentence 24 talks about topic 8. Sentence 25 talks about topic 1! Sentence 26 talks about topic 5. Sentence 27 talks about topic 9. Sentence 28 talks about topic 2. Sentence 29 talks about topic 6. Sentence 30 talks about topic 10! Sentence 31 talks about topic 3. Sentence 32 talks about topic 7. Sentence 33 talks about topic 0. Sentence 34 talks about topic 4. Sentence 35 talks about topic 8! Sentence 36 talks about topic 1. Sentence 37 talks about topic 5. Sentence 38 talks about topic 9. Sentence 39 talks about topic 2. Sentence 40 talks about topic 6! Sentence 41 talks about topic 10. Sentence 42 talks about topic 3. Sentence 43 talks about topic 7.",
+    "Sentence 40 talks about topic 6! Sentence 41 talks about topic 10. Sentence 42 talks about topic 3. Sentence 43 talks about topic 7. Sentence 44 talks about topic 0. Sentence 45 talks about topic 4! Sentence 46 talks about topic 8. Sentence 47 talks about topic 1. Sentence 48 talks about topic 5. Sentence 49 talks about topic 9. Sentence 50 talks about topic 2! Sentence 51 talks about topic 6. Sentence 52 talks about topic 10. Sentence 53 talks about topic 3. Sentence 54 talks about topic 7. Sentence 55 talks about topic 0! Sentence 56 talks about topic 4. Sentence 57 talks about topic 8. Sentence 58 talks about topic 1. Sentence 59 talks about topic 5."
+   ]
+  },
+  {
+   "text": "word0 word1 word2 word3 word4 word5 word6 word7 word8 word9 word10 word11 word12 word13 word14 word15 word16 word17 word18 word19 word20 word21 word22 word23 word24 word25 word26 word27 word28 word29 word30 word31 word32 word33 word34 word35 word36 word37 word38 word39 word40 word41 word42 word43 word44 word45 word46 word47 word48 word49 word50 word51 word52 word53 word54 word55 word56 word57 word58 word59 word60 word61 word62 word63 word64 word65 word66 word67 word68 word69 word70 word71 word72 word73 word74 word75 word76 word77 word78 word79 word80 word81 word82 word83 word84 word85 word86 word87 word88 word89 word90 word91 word92 word93 word94 word95 word96 word97 word98 word99 word100 word101 word102 word103 word104 word105 word106 word107 word108 word109 word110 word111 word112 word113 word114 word115 word116 word117 word118 word119 word120 word121 word122 word123 word124 word125 word126 word127 word128 word129 word130 word131 word132 word133 word134 word135 word136 word137 word138 word139 word140 word141 word142 word143 word144 word145 word146 word147 word148 word149 word150 word151 word152 word153 word154 word155 word156 word157 word158 word159 word160 word161 word162 word163 word164 word165 word166 word167 word168 word169 word170 word171 word172 word173 word174 word175 word176 word177 word178 word179 word180 word181 word182 word183 word184 word185 word186 word187 word188 word189 word190 word191 word192 word193 word194 word195 word196 word197 word198 word199 word200 word201 word202 word203 word204 word205 word206 word207 word208 word209 word210 word211 word212 word213 word214 word215 word216 word217 word218 word219 word220 word221 word222 word223 word224 word225 word226 word227 word228 word229 word230 word231 word232 word233 word234 word235 word236 word237 word238 word239 word240 word241 word242 word243 word244 word245 word246 word247 word248 word249 word250 word251 word252 word253 word254 word255 word256 word257 word258 word259 word260 word261 word262 word263 word264 word265 word266 word267 word268 word269 word270 word271 word272 word273 word274 word275 word276 word277 word278 word279 word280 word281 word282 word283 word284 word285 word286 word287 word288 word289 word290 word291 word292 word293 word294 word295 word296 word297 word298 word299",
+   "size": 100,
+   "overlap": 20,
+   "result": [
+    "word0 word1 word2 word3 word4 word5 word6 word7 word8 word9 word10 word11 word12 word13 word14",
+    "word15 word16 word17 word18 word19 word20 word21 word22 word23 word24 word25 word26 word27 word28",
+    "word29 word30 word31 word32 word33 word34 word35 word36 word37 word38 word39 word40 word41 word42",
+    "word43 word44 word45 word46 word47 word48 word49 word50 word51 word52 word53 word54 word55 word56",
+    "word57 word58 word59 word60 word61 word62 word63 word64 word65 word66 word67 word68 word69 word70",
+    "word71 word72 word73 word74 word75 word76 word77 word78 word79 word80 word81 word82 word83 word84",
+    "word85 word86 word87 word88 word89 word90 word91 word92 word93 word94 word95 word96 word97 word98",
+    "word99 word100 word101 word102 word103 word104 word105 word106 word107 word108 word109 word110",
+    "word111 word112 word113 word114 word115 word116 word117 word118 word119 word120 word121 word122",
+    "word123 word124 word125 word126 word127 word128 word129 word130 word131 word132 word133 word134",
+    "word135 word136 word137 word138 word139 word140 word141 word142 word143 word144 word145 word146",
+    "word147 word148 word149 word150 word151 word152 word153 word154 word155 word156 word157 word158",
+    "word159 word160 word161 word162 word163 word164 word165 word166 word167 word168 word169 word170",
+    "word171 word172 word173 word174 word175 word176 word177 word178 word179 word180 word181 word182",
+    "word183 word184 word185 word186 word187 word188 word189 word190 word191 word192 word193 word194",
+    "word195 word196 word197 word198 word199 word200 word201 word202 word203 word204 word205 word206",
+    "word207 word208 word209 word210 word211 word212 word213 word214 word215 word216 word217 word218",
+    "word219 word220 word221 word222 word223 word224 word225 word226 word227 word228 word229 word230",
+    "word231 word232 word233 word234 word235 word236 word237 word238 word239 word240 word241 word242",
+    "word243 word244 word245 word246 word247 word248 word249 word250 word251 word252 word253 word254",
+    "word255 word256 word257 word258 word259 word260 word261 word262 word263 word264 word265 word266",
+    "word267 word268 word269 word270 word271 word272 word273 word274 word275 word276 word277 word278",
+    "word279 word280 word281 word282 word283 word284 word285 word286 word287 word288 word289 word290",
+    "word289 word290 word291 word292 word293 word294 word295 word296 word297 word298 word299"
+   ]
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx end. Short one. yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy. Last?",
+   "size": 100,
+   "overlap": 30,
+   "result": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx end. Short one.",
+    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy. Last?"
+   ]
+  },
+  {
+   "text": "A sentence of some length that is longer than the overlap. A sentence of some length that is longer than the overlap. A sentence of some length that is longer than the overlap. A sentence of some length that is longer than the overlap. A sentence of some length that is longer than the overlap. A sentence of some length that is longer than the overlap. A sentence of some length that is longer than the overlap. A sentence of some length that is longer than the overlap. A sentence of some length that is longer than the overlap. ",
+   "size": 130,
+   "overlap": 20,
+   "result": [
+    "A sentence of some length that is longer than the overlap. A sentence of some length that is longer than the overlap.",
+    "than the overlap. A sentence of some length that is longer than the overlap.",
+    "than the overlap. A sentence of some length that is longer than the overlap.",
+    "than the overlap. A sentence of some length that is longer than the overlap.",
+    "than the overlap. A sentence of some length that is longer than the overlap.",
+    "than the overlap. A sentence of some length that is longer than the overlap.",
+    "than the overlap. A sentence of some length that is longer than the overlap.",
+    "than the overlap. A sentence of some length that is longer than the overlap."
+   ]
+  },
+  {
+   "text": "",
+   "size": 100,
+   "overlap": 20,
+   "result": []
+  }
+ ],
+ "tokenize": [
+  {
+   "text": "What pooling strategy does SBERT use by default?",
+   "result": [
+    "pooling",
+    "strategy",
+    "sbert",
+    "default"
+   ]
+  },
+  {
+   "text": "Jakou strategii poolingu pou\u017e\u00edv\u00e1 SBERT?",
+   "result": [
+    "jakou",
+    "strategii",
+    "poolingu",
+    "pou",
+    "v",
+    "sbert"
+   ]
+  },
+  {
+   "text": "GPT-4 tokens in 2023",
+   "result": [
+    "gpt",
+    "4",
+    "tokens",
+    "2023"
+   ]
+  },
+  {
+   "text": "How are M\u00fcller's results?",
+   "result": [
+    "m",
+    "ller",
+    "s",
+    "results"
+   ]
+  },
+  {
+   "text": "the of and",
+   "result": []
+  }
+ ],
+ "english": [
+  {
+   "text": "What pooling strategy does SBERT use by default?",
+   "result": true
+  },
+  {
+   "text": "Jakou strategii poolingu pou\u017e\u00edv\u00e1 SBERT?",
+   "result": false
+  },
+  {
+   "text": "GPT-4 tokens in 2023",
+   "result": false
+  },
+  {
+   "text": "How are M\u00fcller's results?",
+   "result": false
+  },
+  {
+   "text": "the of and",
+   "result": true
+  }
+ ],
+ "bm25": {
+  "docs": [
+   "SBERT is trained on NLI data.",
+   "The default configuration is MEAN pooling for SBERT.",
+   "BERT uses the CLS token.",
+   "Tokens, tokens and GPT 4 tokens.",
+   ""
+  ],
+  "scores": [
+   {
+    "question": "What pooling strategy does SBERT use by default?",
+    "result": [
+     0.811060956,
+     3.010532855,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "question": "Jakou strategii poolingu pou\u017e\u00edv\u00e1 SBERT?",
+    "result": [
+     0.811060956,
+     0.722474201,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "question": "GPT-4 tokens in 2023",
+    "result": [
+     0,
+     0,
+     0,
+     4.355339719,
+     0
+    ]
+   },
+   {
+    "question": "How are M\u00fcller's results?",
+    "result": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "question": "the of and",
+    "result": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "locate": [
+  {
+   "excerpt": "The confidence of semantic search is measured.",
+   "page": "Before.\r\nThe con\ufb01dence of se-\r\nmantic   search is mea\u00adsured. After.",
+   "ranges": [
+    [
+     9,
+     59
+    ]
+   ],
+   "share": 1.0
+  },
+  {
+   "excerpt": "the left column has a sentence of its own and the right column has a different one",
+   "page": "and the right column has a different one\nthe left column has a sentence of its own",
+   "ranges": [
+    [
+     41,
+     82
+    ],
+    [
+     0,
+     40
+    ]
+   ],
+   "share": 1.0
+  },
+  {
+   "excerpt": "Risk Management Framework users should map risks first",
+   "page": "Risk Management Framework, page 7\nRisk Management Framework users should map risks first",
+   "ranges": [
+    [
+     34,
+     88
+    ]
+   ],
+   "share": 1.0
+  },
+  {
+   "excerpt": "P\u0159\u00edli\u0161 \u017elu\u0165ou\u010dk\u00fd k\u016f\u0148 \u00fap\u011bl \u010f\u00e1belsk\u00e9 \u00f3dy",
+   "page": "Pr\u030ci\u0301lis\u030c z\u030clut\u030couc\u030cky\u0301 ku\u030an\u030c u\u0301pe\u030cl d\u030ca\u0301belske\u0301 o\u0301dy. End",
+   "ranges": [
+    [
+     0,
+     53
+    ]
+   ],
+   "share": 1.0
+  },
+  {
+   "excerpt": "short",
+   "page": "a short text",
+   "ranges": [
+    [
+     2,
+     7
+    ]
+   ],
+   "share": 1.0
+  },
+  {
+   "excerpt": "Cats sleep all day long, every day.",
+   "page": "The quick brown fox jumps over the lazy dog.",
+   "ranges": [],
+   "share": 0.0
+  },
+  {
+   "excerpt": "...",
+   "page": "text",
+   "ranges": [],
+   "share": 0.0
+  }
+ ]
+}

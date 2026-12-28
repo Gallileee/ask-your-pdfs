@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ask Your PDFs</title>
+    <meta name="description" content="Ask a question and see the page of the PDF that answers it, with the passage marked. Runs entirely in your browser." />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/ui/main.ts"></script>
+  </head>
+  <body>
+    <main id="ask">
+      <header>
+        <h1>Ask Your PDFs</h1>
+        <p>Ask a question. The page that answers it opens with the passage marked.</p>
+      </header>
+
+      <form id="form" role="search">
+        <label for="question">Your question</label>
+        <div class="field">
+          <input id="question" name="q" type="text" autocomplete="off" maxlength="400" required />
+          <button type="submit">Ask</button>
+        </div>
+      </form>
+      <div id="examples" class="examples" role="group" aria-label="Example questions"></div>
+
+      <section aria-labelledby="documents-title" class="documents">
+        <div class="row">
+          <h2 id="documents-title">Searching in</h2>
+          <label class="add" for="file">Add a PDF</label>
+          <input id="file" type="file" accept="application/pdf,.pdf" multiple />
+        </div>
+        <ul id="documents"></ul>
+        <p class="note">PDFs you add are read in this tab and never uploaded. Closing the tab forgets them.</p>
+        <div id="problems" role="alert"></div>
+      </section>
+
+      <section aria-labelledby="results-title">
+        <h2 id="results-title">Passages</h2>
+        <div id="status" role="status"></div>
+        <ol id="results"></ol>
+      </section>
+
+      <footer>
+        <p>
+          The search runs on your device: two small language models and a keyword index, no server. It finds and marks the
+          passage; it doesn't write an answer. The <a href="https://github.com/Gallileee/ask-your-pdfs">full app</a> does, with an LLM of your choice.
+        </p>
+        <p>
+          The four samples are published under open licences:
+          <a href="https://github.com/Gallileee/ask-your-pdfs#sample-documents">authors and licences</a>.
+        </p>
+      </footer>
+    </main>
+
+    <section id="viewer" aria-label="Page of the document">
+      <div class="bar">
+        <p id="page-title"></p>
+        <div class="turn">
+          <button type="button" id="previous" aria-label="Previous page">‹</button>
+          <button type="button" id="next" aria-label="Next page">›</button>
+          <a id="open" target="_blank" rel="noopener">Open the PDF</a>
+        </div>
+      </div>
+      <div id="desk" tabindex="0" aria-label="Page"><div id="page"></div></div>
+    </section>
+    <div id="drop" hidden><p>Drop the PDF to search in it</p></div>
+  </body>
+</html>

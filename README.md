@@ -13,6 +13,8 @@ PDFs ─► text per page ─► overlapping chunks ─► embeddings ─► Chr
 
 The same search is available to AI agents through an **MCP server** ([below](#use-it-from-an-ai-agent-mcp)), and a **quality gate** in CI measures the search on 58 questions for every pull request and fails when it gets worse ([below](#evaluation)).
 
+**[Try the search in your browser](https://gallileee.github.io/ask-your-pdfs/)**, without installing anything and without an API key ([how it works](#in-the-browser)).
+
 ## Tech stack
 
 | Part | Choice | Why |
@@ -113,6 +115,43 @@ The *Documents* tab adds, lists and removes PDFs while the app runs, with progre
 - **Uploads are treated as hostile.** File names lose folders and special characters. The PDF is read in a separate process that is stopped after 120 seconds. Everything that can fail comes before the first change, and if the change itself fails, it is taken back. If the program is killed in the middle, the document is taken out of the index the next time somebody looks, and adding the same file again repairs it. Uploads take turns, also with `ingest.py`, and searches wait for the moment in which the index changes.
 - **There is no login.** Whoever can open the app can add and delete documents, so [`.streamlit/config.toml`](.streamlit/config.toml) opens it only to this computer, under the names `localhost` and `127.0.0.1` (that needs a Streamlit with `server.allowedHosts`, like the one in `constraints.txt`; older ones ignore it).
 - **Documents can contain instructions for the LLM.** The prompt separates the excerpts with markers that a document can't forge and says that they are data, and answers are shown without live links, images or HTML. This reduces the risk of prompt injection, it doesn't remove it: a document can still try to make an answer wrong. Check the cited page.
+
+## In the browser
+
+![The browser version: the question on the left, the page of the PDF with the passage marked on the right](docs/images/browser.png)
+
+[`web/`](web) is the search as a static page. It opens the page that answers the question and marks the passage. There is no server and no API key, and it doesn't write an answer; that takes the app above.
+
+```bash
+cd web             # Node 24 or newer
+npm install
+npm run dev        # the first time, this downloads the models (57 MB) and embeds the samples
+```
+
+- **The same pipeline, in TypeScript:** the same chunks, the same two models, BM25 and the reranker. The models are 8-bit versions that run on [ONNX Runtime](https://onnxruntime.ai) in WebAssembly. Cleaning, chunking, tokenizing, BM25 and finding an excerpt on its page exist twice, in Python and in TypeScript; both are tested on [the same examples](web/src/parity.json), and [a Python test](tests/test_web_parity.py) fails when they no longer say what the Python code returns.
+- **Useful before the models are there.** Keyword search answers at once, and the order improves when the models have loaded. The browser keeps them for the next visit. Without them (an old browser, a lost connection, data saver) it stays with keywords and says so.
+- **Your own PDFs stay on your computer.** They are read in the tab and forgotten when it closes. The page's content security policy only allows requests to the site it came from, and the browser tests fail on any other.
+
+The same 58 questions as [below](#evaluation), measured by [`web/scripts/evaluate.ts`](web/scripts/evaluate.ts), which CI runs too:
+
+| | hit@1 | hit@5 | MRR | passage@5 |
+| --- | --- | --- | --- | --- |
+| Browser, keywords only (while the models load) | 36/58 | 50/58 | 0.71 | 45/58 |
+| Browser, with the models | 44/58 | 50/58 | 0.80 | 48/58 |
+| Python app | 44/58 | 52/58 | 0.81 | 49/58 |
+
+Two questions are lost on the way: one because pdf.js reads the PDFs slightly differently from pypdf, one because of the 8-bit models. Taking 25 candidates instead of 20 from each search would bring one of them back, but over all 142 answerable questions measured from `eval/` it changes 120 hits to 121, so the number stayed the same as in Python.
+
+| Speed, in Edge on a Core i7-14700K | |
+| --- | --- |
+| First results after opening the page | 0.15 s from this computer, 0.4 s over a 20 Mbit/s connection |
+| The page with the passage marked | 0.4 s and 1.8 s |
+| A question, with the models loaded | median 0.64 s, 95 % under 0.74 s |
+| Models ready, files already in the browser | 1.9 s |
+
+The time per question depends on the processor: the work is split over up to six workers, about 150 MB of memory each, and over two on phones. GitHub Pages can't send the headers that threads in WebAssembly need, hence workers. It hasn't been tried on a real phone, or in Firefox and Safari.
+
+The workflow [`demo.yml`](.github/workflows/demo.yml) publishes the page on GitHub Pages when it is started by hand.
 
 ## Sample questions and expected citations
 
@@ -269,7 +308,7 @@ The questions of `questions.json` were written from the PDFs and committed befor
 | `hybrid` | 0.81 | 0.65 | 0.72 |
 | `rerank` | 0.86 | 0.78 | 0.81 |
 
-That is about two questions below the measured result: enough for rounding differences between processors, not for a real drop. The build also fails if any of the 58 answerable questions is held back without asking the LLM, more than 2 of the 8 Czech ones, 1 of the 16 misspelt, 1 of the 16 about a new document or any long one, or if fewer than 3 of the 6 off topic are. Package versions ([`constraints.txt`](constraints.txt)) and both model versions ([`rag/config.py`](rag/config.py)) are fixed, so a result only changes when this repo does. The rank of every question was the same on a Windows laptop and on the Linux runner. The job takes up to about seven minutes, most of it the evaluation; it uses the CPU-only torch (210 MB) and caches packages and models.
+The browser version has its own row there. That is about two questions below the measured result: enough for rounding differences between processors, not for a real drop. The build also fails if any of the 58 answerable questions is held back without asking the LLM, more than 2 of the 8 Czech ones, 1 of the 16 misspelt, 1 of the 16 about a new document or any long one, or if fewer than 3 of the 6 off topic are. Package versions ([`constraints.txt`](constraints.txt)) and both model versions ([`rag/config.py`](rag/config.py)) are fixed, so a result only changes when this repo does. The rank of every question was the same on a Windows laptop and on the Linux runner. The job takes up to about seven minutes, most of it the evaluation; it uses the CPU-only torch (210 MB) and caches packages and models.
 
 Broken on purpose, the gate reacts as it should: keyword search that finds nothing gives hybrid 46/58 and fails, a reranker with constant scores gives 20/58 and fails.
 
@@ -284,6 +323,8 @@ pip install ruff
 pytest
 ruff check .
 ```
+
+The browser version has its own, in `web/`: `npm run lint`, `npm test`, `npm run evaluate`, and after `npm run build` also `npm run test:e2e` (with `E2E_CHANNEL=msedge` or `chrome` it uses the installed browser).
 
 The unit tests need no model and no API key. They cover cleaning and chunking, BM25 ranking, citation checking, the evaluation set and the quality gate, blank questions, and PDFs that are empty, damaged, password-protected or scanned. [`tests/test_library.py`](tests/test_library.py) adds and removes documents in a real Chroma index, with hostile files and names, failures at every step, uploads at the same time and changes from another process. [`tests/test_incremental.py`](tests/test_incremental.py) checks that an updated index is the same as one built from scratch, [`tests/test_view.py`](tests/test_view.py) that excerpts are marked where they stand. [`tests/test_bert.py`](tests/test_bert.py) compares the models with sentence-transformers and needs them downloaded. [`tests/test_app.py`](tests/test_app.py) clicks through the web UI with Streamlit's AppTest. [`tests/test_mcp_server.py`](tests/test_mcp_server.py) starts the MCP server over stdio and calls its tools through a real MCP client; it is skipped until you have built the index with `python ingest.py`.
 
@@ -310,6 +351,7 @@ rag/bert.py        runs the two default models directly on torch
 rag/answer.py      prompt, LLM call, citations
 rag/llm.py         Gemini / OpenAI / Anthropic client
 pdfs/              sample documents
+web/               the search in the browser: npm run dev
 ```
 
 ## Sample documents
