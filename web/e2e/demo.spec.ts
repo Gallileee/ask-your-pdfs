@@ -246,7 +246,12 @@ test("the second visit downloads no model", async ({ page }) => {
 
 test("no document chosen", async ({ page }) => {
   await holdModels(page);
+  await page.route("**/samples/index.json", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000)); // as on a slow machine
+    await route.continue();
+  });
   await page.goto("/");
+  await expect(page.getByRole("checkbox")).toHaveCount(4);
   for (const box of await page.getByRole("checkbox").all()) await box.uncheck();
   await expect(page.locator("#status")).toContainText("Choose a document to search in.");
   await expect(results(page)).toHaveCount(0);

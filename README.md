@@ -11,7 +11,9 @@ PDFs ─► text per page ─► overlapping chunks ─► embeddings ─► Chr
                                                                                          encoder)
 ```
 
-The same search is available to AI agents through an **MCP server** ([below](#use-it-from-an-ai-agent-mcp)), and a **quality gate** in CI measures the search on 58 questions for every pull request and fails when it gets worse ([below](#evaluation)). A **browser version** of the search runs without a server or an API key ([below](#in-the-browser)).
+The same search is available to AI agents through an **MCP server** ([below](#use-it-from-an-ai-agent-mcp)), and a **quality gate** in CI measures the search on 58 questions for every pull request and fails when it gets worse ([below](#evaluation)).
+
+**[Try the search in your browser](https://gallileee.github.io/ask-your-pdfs/)**, without installing anything and without an API key ([how it works](#in-the-browser)).
 
 ## Tech stack
 
