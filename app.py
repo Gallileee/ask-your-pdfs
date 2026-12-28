@@ -12,7 +12,7 @@ from rag import config
 from rag.answer import Answer, ask
 from rag.library import Document, Rejected, add_pdf, list_documents, remove_pdf
 from rag.llm import pick_provider
-from rag.store import Hit
+from rag.store import Hit, warm_up
 from rag.view import Unavailable, show_page
 
 
@@ -240,3 +240,7 @@ with tabs[0]:
     ask_tab(all_documents)
 with tabs[1]:
     documents_tab(all_documents)
+
+# When the page is there: the models load while the first question is being typed.
+if any(d.chunks for d in all_documents):
+    warm_up()

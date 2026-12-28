@@ -44,7 +44,7 @@ DIRECT = {
     ("BAAI/bge-small-en-v1.5", "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"),
     ("cross-encoder/ms-marco-MiniLM-L-6-v2", "233902d25c440f23af6f7d6e94d2946bac0bee0a"),
 }
-_loading = threading.Lock()  # two questions can come at the same time
+_loading = threading.Lock()  # a question can come while warm_up is still loading
 
 
 @lru_cache(maxsize=1)
@@ -83,6 +83,23 @@ def relevance(question: str, texts: list[str]) -> list[float]:
     with _loading:
         model = _load_reranker()
     return model([(question, text) for text in texts])
+
+
+@lru_cache(maxsize=1)  # once per process
+def warm_up() -> None:
+    """Get what a search needs ready in the background, so that the first question doesn't wait for it."""
+
+    def load() -> None:
+        try:
+            embed(["warm up"])
+            if config.SEARCH_MODE == "rerank":
+                relevance("warm up", ["warm up"])
+            if config.SEARCH_MODE != "vector":
+                keyword_ranking("warm up", 1)
+        except Exception:  # no connection for the download, for example; the question will say so
+            pass
+
+    threading.Thread(target=load, name="warm-up", daemon=True).start()
 
 
 _PROCESS = uuid.uuid4().hex  # marks the changes made by this process
