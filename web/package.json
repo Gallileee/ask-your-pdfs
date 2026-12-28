@@ -16,5 +16,19 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "prepare-data": "node scripts/fetch-models.ts && node scripts/build-index.ts",
+    "dev": "npm run prepare-data && vite",
+    "build": "tsc --noEmit && npm run prepare-data && vite build",
+    "preview": "vite preview --port 5241 --strictPort",
+    "test": "vitest run",
+    "lint": "oxlint --deny-warnings",
+    "typecheck": "tsc --noEmit",
+    "evaluate": "node scripts/evaluate.ts",
+    "test:e2e": "playwright test"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

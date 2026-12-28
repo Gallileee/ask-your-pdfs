@@ -9,7 +9,7 @@ export interface Setup {
   reranker: { tokenizer: object; tokenizerConfig: object; weights: Blob };
 }
 
-const scope = self as unknown as DedicatedWorkerGlobalScope;
+const scope = self as unknown as { onmessage: (event: MessageEvent) => void; postMessage(message: unknown): void };
 
 async function setUp({ runtime, embedder, reranker }: Setup): Promise<void> {
   ort.env.wasm.numThreads = 1; // see pool.ts
