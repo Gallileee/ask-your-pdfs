@@ -70,3 +70,32 @@ jobs:
         run: python evaluate.py --markdown "$GITHUB_STEP_SUMMARY"
       - name: Tests that need the models or the index
         run: pytest tests/test_bert.py tests/test_mcp_server.py
+
+  browser:
+    name: Browser demo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: web/public/models
+          key: browser-models-${{ hashFiles('web/src/model-files.ts') }} # pins the model versions
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Measure retrieval and compare it with eval/thresholds.json
+        run: npm run evaluate -- --markdown "$GITHUB_STEP_SUMMARY"
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

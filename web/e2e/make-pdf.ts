@@ -1,12 +1,14 @@
 /** A PDF with one line of text per entry, a page per list. */
-export function makePdf(...pages: string[][]): Buffer {
+export const makePdf = (...pages: string[][]): Buffer => makeRotatedPdf(0, ...pages);
+
+export function makeRotatedPdf(degrees: number, ...pages: string[][]): Buffer {
   const objects = ["<< /Type /Catalog /Pages 2 0 R >>", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
   const kids: string[] = [];
   for (const lines of pages) {
     const text = `BT /F1 12 Tf 14 TL 50 700 Td ${lines.map((l) => `(${l}) Tj T*`).join(" ")} ET`;
     objects.push(`<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
     objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 3 0 R >> >> /Contents ${objects.length} 0 R >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Rotate ${degrees} /Resources << /Font << /F1 3 0 R >> >> /Contents ${objects.length} 0 R >>`,
     );
     kids.push(`${objects.length} 0 R`);
   }

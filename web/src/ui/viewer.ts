@@ -20,11 +20,23 @@ interface Box {
   bottom: number;
 }
 
+function sameLine(a: Box, b: Box, sideways: boolean): boolean {
+  const turn = ({ left, top, right, bottom }: Box): Box => ({ left: top, top: left, right: bottom, bottom: right });
+  if (sideways) [a, b] = [turn(a), turn(b)];
+  const height = b.bottom - b.top;
+  return (
+    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5 * Math.min(height, a.bottom - a.top) &&
+    b.left - a.right < height &&
+    a.left - b.right < height // the other column is further away
+  );
+}
+
 export class Viewer {
   private readonly desk: HTMLElement;
   private readonly page: HTMLElement;
   private drawing = 0;
   private task: RenderTask | null = null;
+  private sideways = false; // lines run down or up the page
   private text = { all: "", nodes: [] as { node: Text; start: number }[] };
 
   constructor(desk: HTMLElement, page: HTMLElement) {
@@ -66,6 +78,8 @@ export class Viewer {
     this.page.style.height = `${viewport.height}px`;
     this.page.style.setProperty("--total-scale-factor", String(scale));
     this.page.replaceChildren(canvas, marks, layer);
+
+    this.sideways = viewport.rotation % 180 !== 0;
 
     // One long text, and where each piece of it stands.
     const nodes = [];
@@ -123,13 +137,7 @@ export class Viewer {
         for (const r of range.getClientRects()) {
           const box = { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top };
           if (box.right - box.left < 1) continue;
-          const height = box.bottom - box.top;
-          const line = lines.find(
-            (l) =>
-              Math.min(l.bottom, box.bottom) - Math.max(l.top, box.top) > 0.5 * Math.min(height, l.bottom - l.top) &&
-              box.left - l.right < height &&
-              l.left - box.right < height, // the other column is further away
-          );
+          const line = lines.find((l) => sameLine(l, box, this.sideways));
           if (!line) lines.push(box);
           else {
             line.left = Math.min(line.left, box.left);

@@ -46,6 +46,7 @@ let asked = 0; // counts the searches, so that a late answer to an old one is dr
 let question = "";
 let results: Found[] = [];
 let summary = "";
+let opening: Promise<void> = Promise.resolve();
 let selected: string | null = null;
 let chosen = false; // by the visitor, not by us
 let shown: { doc: Doc; page: number } | null = null;
@@ -81,15 +82,29 @@ async function ask(text: string, isNew = true, scroll = false): Promise<void> {
   try {
     const start = performance.now();
     const hits = await library.search(question, sources(), k, pool.embed, pool.relevance);
-    const seconds = ((performance.now() - start) / 1000).toFixed(1);
     if (search !== asked) return;
-    const sentences = await Promise.all(hits.map((h) => bestSentence(question, h.text, pool.relevance)));
+    // The passage that opens needs its sentence now, the others can follow.
+    const opens = Math.max(chosen ? hits.findIndex((h) => keyOf(h) === selected) : 0, 0);
+    const found = hits.map((h) => ({ ...h, sentence: wordiest(question, h.text) }));
+    if (found.length) found[opens].sentence = await bestSentence(question, found[opens].text, pool.relevance);
+    const seconds = ((performance.now() - start) / 1000).toFixed(1);
     if (search !== asked) return;
     const outcome = looksUnanswered(question, hits)
       ? "Nothing in these documents seems to answer this. The closest passages:"
       : `Found in ${seconds} s.`;
     const language = looksEnglish(question) || /^[\x20-\x7e]*$/.test(question) ? "" : " The models read English, so an English question works better.";
-    show(hits.map((h, i) => ({ ...h, sentence: sentences[i] })), hits.length ? outcome + language : "");
+    show(found, hits.length ? outcome + language : "");
+    await Promise.all(
+      found.map(async (hit, i) => {
+        if (i === opens) return;
+        const sentence = await bestSentence(question, hit.text, pool.relevance);
+        if (search !== asked || sentence === hit.sentence) return;
+        hit.sentence = sentence;
+        const line = $("results").children[i]?.querySelector(".sentence");
+        if (line) line.textContent = sentence;
+        if (keyOf(hit) === selected) await openPassage(hit); // opened in the meantime
+      }),
+    );
   } catch (error) {
     console.error(error);
     if (search !== asked) return;
@@ -108,7 +123,7 @@ function show(hits: Found[], text: string): void {
   drawResults();
   drawStatus();
   const hit = hits.find((h) => keyOf(h) === selected);
-  if (hit) void openPassage(hit);
+  if (hit) opening = openPassage(hit);
   else if (!kept) viewer.mark(null, false);
 }
 
@@ -234,7 +249,7 @@ function drawDocuments(): void {
         doc.on = box.checked;
         void ask(question);
       };
-      const state = doc.progress === null ? `${doc.pages} pages` : models === "ready" ? `reading, ${Math.floor(doc.progress * 100)}%` : "by keywords";
+      const state = doc.progress === null ? `${doc.pages} ${doc.pages === 1 ? "page" : "pages"}` : models === "ready" ? `reading, ${Math.floor(doc.progress * 100)}%` : "by keywords";
       const item = element("li", {}, element("label", {}, box, element("span", { className: "name" }, doc.name)), element("span", { className: "state" }, state));
       item.dataset.name = doc.name;
       if (!doc.sample) {
@@ -407,7 +422,11 @@ try {
   if (saveData) {
     models = "off";
     drawStatus();
-  } else void loadModels();
+  } else {
+    // The page to look at comes first; the models would take most of a slow connection.
+    const enough = new Promise((resolve) => setTimeout(resolve, 3000));
+    void Promise.race([opening, enough]).finally(() => void loadModels());
+  }
   const vectors = await fetch(`samples/${index.vectors}`);
   if (!vectors.ok) throw new Error(`vectors: ${vectors.status}`);
   library.setVectors(index.chunks, unpack(await vectors.arrayBuffer()));

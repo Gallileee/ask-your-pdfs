@@ -1,6 +1,6 @@
 import { expect, type Page, test as base } from "@playwright/test";
 
-import { makePdf } from "./make-pdf.ts";
+import { makePdf, makeRotatedPdf } from "./make-pdf.ts";
 
 const UNANSWERED = "How do I bake sourdough bread?";
 
@@ -109,6 +109,45 @@ test("an added PDF is searched by meaning, marked in the right place and removed
   await expect(page.getByRole("checkbox", { name: "sentence-bert.pdf" })).toBeChecked();
   await expect(results(page).first()).not.toContainText("handbook.pdf");
 });
+
+for (const degrees of [0, 90, 180, 270])
+  test(`the passage is marked where it stands on a page rotated by ${degrees} degrees`, async ({ page }) => {
+    await holdModels(page);
+    await page.goto("/");
+    const text = "The yearly membership fee is 30 euros and is due in March.";
+    const buffer = makeRotatedPdf(degrees, [text, "Dogs have to wait outside, except for guide dogs."]);
+    await page.locator("#file").setInputFiles({ name: "turned.pdf", mimeType: "application/pdf", buffer });
+    await expect(title(page)).toHaveText("turned.pdf, page 1 of 1");
+    await ask(page, "membership fee");
+    const marks = page.locator(".marks .sentence");
+    await expect(marks).toHaveCount(1);
+    await page.waitForTimeout(500); // the marker has been drawn
+    // Every dark pixel of the first line has to be under the mark: compare the ink inside it with the ink there is.
+    const { inside, line } = await page.evaluate((degrees) => {
+      const canvas = document.querySelector<HTMLCanvasElement>("#page canvas")!;
+      const sheet = document.querySelector("#page")!.getBoundingClientRect();
+      const mark = document.querySelector(".marks .sentence")!.getBoundingClientRect();
+      const sharp = canvas.width / sheet.width;
+      const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+      const [w, h] = degrees % 180 ? [800, 600] : [600, 800];
+      let inside = 0;
+      let line = 0;
+      for (let y = 0; y < canvas.height; y++)
+        for (let x = 0; x < canvas.width; x++) {
+          if (data[(y * canvas.width + x) * 4] > 128) continue;
+          // Back to the unrotated page: the first line is around 100 points from its top, the second 14 lower.
+          const [px, py] = [(x / canvas.width) * w, (y / canvas.height) * h];
+          const fromTop = { 0: py, 90: 800 - px, 180: 800 - py, 270: px }[degrees]!;
+          if (fromTop > 104) continue;
+          line++;
+          const [cx, cy] = [x / sharp + sheet.left, y / sharp + sheet.top];
+          if (cx >= mark.left && cx <= mark.right && cy >= mark.top && cy <= mark.bottom) inside++;
+        }
+      return { inside, line };
+    }, degrees);
+    expect(line).toBeGreaterThan(200);
+    expect(inside / line).toBeGreaterThan(0.95);
+  });
 
 /** Reading a file takes until the test says so. */
 const holdFiles = (page: Page) =>

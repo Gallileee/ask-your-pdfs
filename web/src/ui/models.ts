@@ -53,11 +53,18 @@ export async function startModels(pool: Pool, onProgress: (share: number) => voi
   };
   const [runtime, embedder, reranker] = await Promise.all([get(runtimeUrl), getModel(EMBEDDER), getModel(RERANKER)]);
 
-  // Each worker holds both models, so a small device gets fewer.
-  const { hardwareConcurrency = 2, deviceMemory = 8 } = navigator as Navigator & { deviceMemory?: number };
-  const count = Math.max(1, Math.min(deviceMemory <= 4 ? 2 : 4, hardwareConcurrency - 1));
+  const count = workerCount();
   const started = Array.from({ length: count }, () => startWorker(pool, { runtime, embedder, reranker }));
   await Promise.any(started); // the others join when they are ready
+}
+
+/** Each worker holds both models, about 150 MB. Measured on a desktop computer, a question takes 1.6 s with two of
+ * them, 0.8 s with four and 0.6 s with six. */
+function workerCount(): number {
+  const { hardwareConcurrency = 2, deviceMemory = 8 } = navigator as Navigator & { deviceMemory?: number };
+  const small = deviceMemory <= 4 || matchMedia("(pointer: coarse)").matches; // Safari doesn't tell the memory
+  const most = small ? 2 : hardwareConcurrency >= 12 ? 6 : 4;
+  return Math.max(1, Math.min(most, hardwareConcurrency - 1));
 }
 
 function startWorker(pool: Pool, setup: Setup): Promise<void> {

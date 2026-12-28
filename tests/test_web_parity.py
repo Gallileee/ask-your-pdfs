@@ -54,7 +54,11 @@ PLACES = [
      "and the right column has a different one\nthe left column has a sentence of its own"),
     ("Risk Management Framework users should map risks first",
      "Risk Management Framework, page 7\nRisk Management Framework users should map risks first"),
-    ("Příliš žluťoučký kůň úpěl ďábelské ódy", "Pr\u030ci\u0301lis\u030c z\u030clut\u030couc\u030cky\u0301 ku\u030an\u030c u\u0301pe\u030cl d\u030ca\u0301belske\u0301 o\u0301dy. End"),
+    (
+        "Příliš žluťoučký kůň úpěl ďábelské ódy",
+        "Pr\u030ci\u0301lis\u030c z\u030clut\u030couc\u030cky\u0301 ku\u030an\u030c"
+        " u\u0301pe\u030cl d\u030ca\u0301belske\u0301 o\u0301dy. End",
+    ),
     ("short", "a short text"),
     ("Cats sleep all day long, every day.", "The quick brown fox jumps over the lazy dog."),
     ("...", "text"),
