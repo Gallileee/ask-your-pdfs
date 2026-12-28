@@ -16,13 +16,14 @@ from collections import Counter, defaultdict
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from filelock import Timeout
 
 from . import config
 from .pdf import Chunk, fingerprint
-from .store import add_chunks, embed, get_collection, index_change, index_lock, settle, tidy_up
+from .store import CHANGING, add_chunks, embed, get_collection, index_change, index_lock, index_version, settle, tidy_up
 
 Progress = Callable[[float, str], None]  # share done (0 to 1), what is happening
 PART = ".part"  # suffix of files that aren't documents (yet, or any more)
@@ -66,14 +67,24 @@ def list_documents() -> list[Document]:
 
 def _documents() -> list[Document]:
     # For callers that hold the lock themselves, where settle would wait for it in vain.
+    version = index_version()
+    count = _indexed if version and not version.endswith(CHANGING) else _indexed.__wrapped__  # not worth remembering
+    indexed = count(version, config.DB_DIR)
+    sizes = {p.name: p.stat().st_size for p in config.PDF_DIR.glob("*.pdf")}
+    names = sorted({*indexed, *sizes}, key=str.casefold)
+    return [Document(n, *indexed.get(n, (0, 0)), sizes.get(n)) for n in names]
+
+
+@lru_cache(maxsize=1)
+def _indexed(version: str, db_dir: Path) -> dict[str, tuple[int, int]]:
+    """The pages and chunks of each document. The web UI asks at every click, and it means reading
+    every chunk's metadata, so it is done again only when the index has changed."""
     chunks: dict[str, int] = defaultdict(int)
     pages: dict[str, set[int]] = defaultdict(set)
     for meta in get_collection().get(include=["metadatas"])["metadatas"]:
         chunks[meta["source"]] += 1
         pages[meta["source"]].add(meta["page"])
-    sizes = {p.name: p.stat().st_size for p in config.PDF_DIR.glob("*.pdf")}
-    names = sorted({*chunks, *sizes}, key=str.casefold)
-    return [Document(n, len(pages[n]), chunks[n], sizes.get(n)) for n in names]
+    return {name: (len(pages[name]), n) for name, n in chunks.items()}
 
 
 def add_pdf(name: str, data: bytes, progress: Progress = lambda share, text: None) -> Document:
