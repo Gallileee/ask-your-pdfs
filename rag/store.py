@@ -5,6 +5,7 @@ semantic + keyword (BM25) rankings merged with reciprocal rank fusion ("hybrid")
 the candidates of both re-ordered by a cross-encoder ("rerank", the default).
 """
 
+import json
 import math
 import re
 import threading
@@ -15,6 +16,7 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
 import chromadb
 from chromadb.api.shared_system_client import SharedSystemClient
@@ -152,15 +154,70 @@ BATCH = 2000  # Chroma refuses more than about 5000 chunks at once
 
 def add_chunks(chunks: list, embeddings: list[list[float]]) -> None:
     """Add all the chunks of one document. Each knows how many there are ("of"), so that a document
-    whose writing was interrupted between two batches can be recognised, and what it was made from."""
+    whose writing was interrupted between two batches can be recognised, what it was made from, and
+    the embedding model (other_model)."""
+    model = _model_set()
     for i in range(0, len(chunks), BATCH):
         part = chunks[i : i + BATCH]
         get_collection().add(
             ids=[c.id for c in part],
             documents=[c.text for c in part],
             embeddings=embeddings[i : i + BATCH],
-            metadatas=[{"source": c.source, "page": c.page, "of": len(chunks), "made_from": c.made_from} for c in part],
+            metadatas=[
+                {"source": c.source, "page": c.page, "of": len(chunks), "made_from": c.made_from, "model": model} for c in part
+            ],
         )
+
+
+# ---------- which model made the index ----------
+
+
+def _model_set() -> str:
+    """What the vectors in the index depend on, as it is recorded in every chunk."""
+    return json.dumps([config.EMBED_MODEL, config.EMBED_REVISION, config.PASSAGE_PREFIX])
+
+
+def _describe(recorded: str) -> str:
+    model, revision, prefix = json.loads(recorded)
+    details = [f"revision {revision[:7]}"] if revision else []
+    details += [f"passage prefix {prefix!r}"] if prefix else []
+    return f"{model} ({', '.join(details)})" if details else model
+
+
+def other_model() -> str | None:
+    """Why the index can't be used with the embedding model that is set, or None if it can. Vectors of
+    another model often have the same size: comparing them doesn't fail, it only finds nonsense."""
+    version = index_version()
+    check = _made_with.__wrapped__ if version.endswith(CHANGING) else _made_with
+    made_with = check(version, config.DB_DIR, _model_set())
+    if made_with is None:
+        return None
+    return (f"The index was made with {made_with}, but the embedding model that is set is {_describe(_model_set())}. "
+            "Run `python ingest.py` to index the documents again.")
+
+
+@lru_cache(maxsize=1)
+def _made_with(version: str, db_dir: Path, model_set: str) -> str | None:
+    """The models that made the index, or None if it was only the one that is set."""
+    collection = get_collection()
+    chunks = collection.get(include=["metadatas"])
+    recorded: set[str] = set()
+    unknown: dict[str, str] = {}  # document -> one of its chunks
+    for chunk_id, meta in zip(chunks["ids"], chunks["metadatas"]):
+        if "model" in meta:
+            recorded.add(meta["model"])
+        else:
+            unknown[meta["source"]] = chunk_id
+    names = [_describe(r) for r in sorted(recorded)]
+    # Documents indexed before the model was recorded: embed one chunk of each again and compare.
+    # The same model gives the same vector (apart from rounding), another one doesn't come close.
+    if unknown:
+        data = collection.get(ids=list(unknown.values()), include=["documents", "embeddings"])
+        vectors = embed([config.PASSAGE_PREFIX + text for text in data["documents"]])
+        if any(len(old) != len(new) or sum(a * b for a, b in zip(old, new)) < 0.99
+               for old, new in zip(data["embeddings"], vectors)):
+            names.append("another model (an older index doesn't say which)")
+    return " and ".join(names) if recorded - {model_set} or len(names) > len(recorded) else None
 
 
 def index_lock(timeout: float = -1) -> FileLock:
@@ -288,6 +345,10 @@ class EmptyIndex(SystemExit):
     pass
 
 
+class OtherModel(SystemExit):
+    pass
+
+
 def search(question: str, k: int = config.TOP_K, mode: str | None = None) -> list[Hit]:
     if not question.strip():
         return []  # an empty query has no meaning, but it would still have "nearest" chunks
@@ -297,7 +358,7 @@ def search(question: str, k: int = config.TOP_K, mode: str | None = None) -> lis
         version = index_version()
         try:
             hits, error = _search(question, k, mode), None
-        except (EmptyIndex, ChromaError) as e:
+        except (EmptyIndex, OtherModel, ChromaError) as e:
             hits, error = [], e
         if index_version() == version and not version.endswith(CHANGING):
             break
@@ -310,6 +371,8 @@ def _search(question: str, k: int, mode: str | None) -> list[Hit]:
     collection = get_collection()
     if collection.count() == 0:
         raise EmptyIndex("The vector store is empty. Run `python ingest.py` first.")
+    if problem := other_model():
+        raise OtherModel(problem)
     mode = mode or config.SEARCH_MODE
 
     if mode not in ("vector", "hybrid", "rerank"):

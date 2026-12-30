@@ -23,7 +23,18 @@ from filelock import Timeout
 
 from . import config
 from .pdf import Chunk, fingerprint
-from .store import CHANGING, add_chunks, embed, get_collection, index_change, index_lock, index_version, settle, tidy_up
+from .store import (
+    CHANGING,
+    add_chunks,
+    embed,
+    get_collection,
+    index_change,
+    index_lock,
+    index_version,
+    other_model,
+    settle,
+    tidy_up,
+)
 
 Progress = Callable[[float, str], None]  # share done (0 to 1), what is happening
 PART = ".part"  # suffix of files that aren't documents (yet, or any more)
@@ -97,6 +108,8 @@ def add_pdf(name: str, data: bytes, progress: Progress = lambda share, text: Non
         raise Rejected("it is not a PDF")
 
     with _turn(progress):
+        if problem := other_model():
+            raise Rejected(problem[0].lower() + problem[1:].rstrip("."))
         known = _find_in_folder(name, data)
         name = known.name if known else name
         progress(0.0, "Reading the PDF")

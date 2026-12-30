@@ -272,7 +272,7 @@ It does find Czech questions better, but in the default mode only two more of tw
 
 ### Documents and questions in Czech
 
-`MODELS=multilingual` in `.env`, followed by `python ingest.py`, replaces both models: `intfloat/multilingual-e5-small` for the embeddings and `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` as the reranker (940 MB to download). The index gets a folder of its own, `chroma_db_multilingual/`, so you can switch back.
+`MODELS=multilingual` in `.env`, followed by `python ingest.py`, replaces both models: `intfloat/multilingual-e5-small` for the embeddings and `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` as the reranker (940 MB to download). The index gets a folder of its own, `chroma_db_multilingual/`, so you can switch back. With a `DB_DIR` or `EMBED_MODEL` of your own, run `python ingest.py` after every switch: the index remembers which embedding model made it, and searches and uploads with another one stop with a message.
 
 [`eval/languages.json`](eval/languages.json) has 36 questions, each in English and in Czech: 24 about two Czech documents (the Constitution and the Charter of Fundamental Rights), 12 about the English samples, all six in one index. They were committed before the first search was run on them. Default mode, right page in the top 5:
 
