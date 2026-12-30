@@ -177,8 +177,8 @@ def language_report(k: int, modes: list[str]) -> dict[str, dict[str, float]]:
                              if (q["answers"][0]["file"] in czech) == (document == "cs")]
                     n, s = len(group), score([page_rank(*g) for g in group], [passage_rank(*g) for g in group])
                     scores[f"{lang}-{document}"] = s
-                    counts = [f"{round(s[name] * n)}/{n}" for name in ("hit@1", "hit@k", "passage@k")]
-                    lines.append(f"| `{mode}` | {names[lang]} | {names[document]} | {counts[0]} | {counts[1]} | {s['mrr']:.2f} | {counts[2]} |")
+                    hit1, hitk, passage = (f"{round(s[name] * n)}/{n}" for name in ("hit@1", "hit@k", "passage@k"))
+                    lines.append(f"| `{mode}` | {names[lang]} | {names[document]} | {hit1} | {hitk} | {s['mrr']:.2f} | {passage} |")
         groups = {f"answerable, {names[lang]}": asked[lang] for lang in names}
         for name, group in data["unanswerable"].items():
             groups |= {f"no answer: {name}, {names[lang]}": ask_all([q[lang] for q in group], k, mode) for lang in names}

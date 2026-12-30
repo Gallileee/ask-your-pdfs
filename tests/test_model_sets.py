@@ -5,12 +5,12 @@ import importlib
 import json
 
 import pytest
+from conftest import fake_embed, make_pdf
 
 import evaluate
 import rag.ingest
 import rag.library
 import rag.store
-from conftest import fake_embed, make_pdf
 from rag import config
 from rag.answer import reason_to_hold_back
 from rag.pdf import fingerprint
