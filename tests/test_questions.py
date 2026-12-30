@@ -20,6 +20,9 @@ LIMIT_SETS = [json.loads((ROOT / "eval" / f"{name}.json").read_text(encoding="ut
 ROBUSTNESS = json.loads((ROOT / "eval" / "robustness.json").read_text(encoding="utf-8"))
 ANSWERABLE = DATA["answerable"] + [q for s in LIMIT_SETS for q in s["answerable"] + s["czech_answerable"]]
 ANSWERABLE += [q for group in ROBUSTNESS["answerable"].values() for q in group]
+# Every question in two languages.
+LANGUAGES = json.loads((ROOT / "eval" / "languages.json").read_text(encoding="utf-8"))
+ANSWERABLE += [{"question": q["en"], "answers": q["answers"]} for q in LANGUAGES["answerable"]]
 ANSWERS = [(item["question"], a["file"], a["page"], a["evidence"]) for item in ANSWERABLE for a in item["answers"]]
 
 
@@ -46,6 +49,8 @@ def test_every_question_is_asked_once():
     # Across all the sets: a question in two of them would make the final check easier than it looks.
     questions = [i["question"] for i in ANSWERABLE + DATA["czech"]]
     questions += [q for data in (DATA, *LIMIT_SETS, ROBUSTNESS) for group in data["unanswerable"].values() for q in group]
+    questions += [q["cs"] for q in LANGUAGES["answerable"]]
+    questions += [q[language] for group in LANGUAGES["unanswerable"].values() for q in group for language in ("en", "cs")]
     assert [q for q, n in Counter(questions).items() if n > 1] == []
 
 

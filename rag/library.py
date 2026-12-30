@@ -109,7 +109,7 @@ def add_pdf(name: str, data: bytes, progress: Progress = lambda share, text: Non
             vectors: list[list[float]] = []
             for i in range(0, len(chunks), 32):
                 progress(i / len(chunks), f"Indexing: {i} of {len(chunks)} excerpts")
-                vectors += embed([c.text for c in chunks[i : i + 32]])
+                vectors += embed([config.PASSAGE_PREFIX + c.text for c in chunks[i : i + 32]])
             _commit(name, None if known else part, chunks, vectors)
     return Document(name, len({c.page for c in chunks}), len(chunks), len(data))
 

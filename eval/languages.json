@@ -1,0 +1,62 @@
+{
+  "about": "Every question in English and in Czech, about two Czech documents (eval/documents/ustava.pdf, listina.pdf) and the four English samples, to measure questions in the language of the document and in the other one. Written, with the quotes, and committed before the first search was run on them; not changed afterwards.",
+  "documents": ["ustava.pdf", "listina.pdf"],
+  "answerable": [
+    {"en": "How many deputies are there, and how long is their term?", "cs": "Kolik je poslanců a na jak dlouho je lidé volí?", "answers": [{"file": "ustava.pdf", "page": 3, "evidence": "200 poslanců, kteří jsou voleni na dobu čtyř let"}]},
+    {"en": "How old must a person be to run for the Senate?", "cs": "Od kolika let může někdo kandidovat do Senátu?", "answers": [{"file": "ustava.pdf", "page": 3, "evidence": "dosáhl věku 40 let"}]},
+    {"en": "How long does a president stay in office?", "cs": "Jak dlouho zůstává prezident v úřadu?", "answers": [{"file": "ustava.pdf", "page": 7, "evidence": "prezidenta republiky trvá pět let"}]},
+    {"en": "Can the same person be president three times in a row?", "cs": "Může být tentýž člověk prezidentem třikrát po sobě?", "answers": [{"file": "ustava.pdf", "page": 8, "evidence": "Nikdo nemůže být zvolen více než dvakrát za sebou"}]},
+    {"en": "How many signatures does a citizen need to nominate a presidential candidate?", "cs": "Kolik podpisů musí občan sehnat, aby mohl navrhnout kandidáta na prezidenta?", "answers": [{"file": "ustava.pdf", "page": 8, "evidence": "petice podepsaná nejméně 50 000 občany"}]},
+    {"en": "Which city is the Czech capital?", "cs": "Které město je metropolí Česka?", "answers": [{"file": "ustava.pdf", "page": 2, "evidence": "Hlavním městem České republiky je Praha"}]},
+    {"en": "What are the national symbols of the Czech Republic?", "cs": "Co patří mezi české národní symboly?", "answers": [{"file": "ustava.pdf", "page": 2, "evidence": "velký a malý státní znak"}]},
+    {"en": "How many judges sit on the Constitutional Court?", "cs": "Kolik lidí rozhoduje u Ústavního soudu?", "answers": [{"file": "ustava.pdf", "page": 11, "evidence": "Ústavní soud se skládá z 15 soudců"}]},
+    {"en": "How many senators and deputies must agree to change the constitution?", "cs": "Kolik hlasů je potřeba ke změně ústavy?", "answers": [{"file": "ustava.pdf", "page": 5, "evidence": "třípětinové většiny všech poslanců a třípětinové většiny přítomných senátorů"}]},
+    {"en": "What is the main job of the central bank?", "cs": "O co se má hlavně starat centrální banka?", "answers": [{"file": "ustava.pdf", "page": 13, "evidence": "péče o cenovou stabilitu"}]},
+    {"en": "Who checks how the state handles its property and budget?", "cs": "Kdo dohlíží na to, jak stát nakládá se svým majetkem a rozpočtem?", "answers": [{"file": "ustava.pdf", "page": 13, "evidence": "Vykonává kontrolu hospodaření se státním majetkem"}]},
+    {"en": "How soon must a new government ask for a vote of confidence?", "cs": "Kdy musí nová vláda požádat o důvěru?", "answers": [{"file": "ustava.pdf", "page": 10, "evidence": "předstoupí do třiceti dnů po svém jmenování"}]},
+    {"en": "Is the death penalty allowed?", "cs": "Může soud někoho poslat na popravu?", "answers": [{"file": "listina.pdf", "page": 2, "evidence": "Trest smrti se nepřipouští"}]},
+    {"en": "How long can the police hold a suspect before handing them over to a court?", "cs": "Jak dlouho smí policie držet podezřelého, než ho předá soudu?", "answers": [{"file": "listina.pdf", "page": 2, "evidence": "nejpozději do 48 hodin propuštěna na svobodu nebo odevzdána soudu"}]},
+    {"en": "Can the state take my land away from me?", "cs": "Může mi stát vzít pozemek?", "answers": [{"file": "listina.pdf", "page": 3, "evidence": "Vyvlastnění nebo nucené omezení vlastnického práva je možné ve veřejném zájmu"}]},
+    {"en": "May somebody enter my flat without my permission?", "cs": "Smí mi někdo vejít do bytu, když s tím nesouhlasím?", "answers": [{"file": "listina.pdf", "page": 3, "evidence": "Obydlí je nedotknutelné"}]},
+    {"en": "Can I refuse to serve in the army because of my beliefs?", "cs": "Můžu kvůli svému přesvědčení odmítnout jít na vojnu?", "answers": [{"file": "listina.pdf", "page": 3, "evidence": "Nikdo nemůže být nucen vykonávat vojenskou službu"}]},
+    {"en": "Do we need a permit from the authorities to hold a demonstration?", "cs": "Potřebujeme k demonstraci souhlas úřadů?", "answers": [{"file": "listina.pdf", "page": 4, "evidence": "Shromáždění však nesmí být podmíněno povolením"}]},
+    {"en": "May the state check newspapers before they are printed?", "cs": "Smí stát kontrolovat noviny, než vyjdou?", "answers": [{"file": "listina.pdf", "page": 4, "evidence": "Cenzura je nepřípustná"}]},
+    {"en": "Which professions are not allowed to go on strike?", "cs": "Kdo nesmí stávkovat?", "answers": [{"file": "listina.pdf", "page": 5, "evidence": "toto právo nepřísluší soudcům, prokurátorům"}]},
+    {"en": "Do pupils pay for primary and secondary school?", "cs": "Platí se za základní a střední školu?", "answers": [{"file": "listina.pdf", "page": 6, "evidence": "bezplatné vzdělání v základních a středních školách"}]},
+    {"en": "Do I have to testify if it could get my brother prosecuted?", "cs": "Musím vypovídat, když tím můžu dostat do potíží bratra?", "answers": [{"file": "listina.pdf", "page": 7, "evidence": "nebezpečí trestního stíhání sobě nebo osobě blízké"}]},
+    {"en": "What happens if the accused doesn't choose a lawyer?", "cs": "Co když si obviněný nevybere advokáta?", "answers": [{"file": "listina.pdf", "page": 7, "evidence": "bude mu ustanoven soudem"}]},
+    {"en": "Who gets extra protection at work?", "cs": "Kdo má v práci zvláštní ochranu?", "answers": [{"file": "listina.pdf", "page": 5, "evidence": "mají právo na zvýšenou ochranu zdraví při práci"}]},
+    {"en": "How many sentence pairs does MultiNLI contain?", "cs": "Kolik dvojic vět je v MultiNLI?", "answers": [{"file": "sentence-bert.pdf", "page": 4, "evidence": "MultiNLI contains 430,000 sentence pairs"}]},
+    {"en": "For what part of the training does the learning rate warm up?", "cs": "Po jakou část trénování SBERT se postupně zvyšuje rychlost učení?", "answers": [{"file": "sentence-bert.pdf", "page": 4, "evidence": "linear learning rate warm-up over 10%"}]},
+    {"en": "How many comparisons does BERT need to find the closest pair among 10,000 sentences?", "cs": "Kolik porovnání potřebuje BERT, aby našel nejpodobnější dvojici mezi 10 000 větami?", "answers": [{"file": "sentence-bert.pdf", "page": 1, "evidence": "49 995 000 inference computations"}]},
+    {"en": "How much memory do the graphics cards have that Self-RAG was run on?", "cs": "Kolik paměti mají grafické karty, na kterých Self-RAG běžel?", "answers": [{"file": "self-rag.pdf", "page": 19, "evidence": "GPUs with 24GB memory"}]},
+    {"en": "How many examples were collected to teach the critic each type of token?", "cs": "Kolik příkladů autoři nasbírali, aby kritika naučili každý typ tokenu?", "answers": [{"file": "self-rag.pdf", "page": 5, "evidence": "We collect 4k-20k supervised training data for each type"}]},
+    {"en": "Which smaller model was tried as the critic?", "cs": "Který menší model autoři zkusili jako kritika?", "answers": [{"file": "self-rag.pdf", "page": 18, "evidence": "we also train and compare FLAN-3B"}]},
+    {"en": "What share of the wrong chains of thought had serious mistakes?", "cs": "Jaká část chybných řetězců úvah obsahovala vážné chyby?", "answers": [{"file": "chain-of-thought.pdf", "page": 5, "evidence": "the other 54% of the chains of thought had major errors"}]},
+    {"en": "How many keystrokes does it take to type the numbers from 1 to 500?", "cs": "Kolik stisků kláves je potřeba k napsání čísel od 1 do 500?", "answers": [{"file": "chain-of-thought.pdf", "page": 4, "evidence": "= 1392"}, {"file": "chain-of-thought.pdf", "page": 36, "evidence": "= 1392"}]},
+    {"en": "How many people wrote example reasoning to test whether the author matters?", "cs": "Kolik lidí psalo ukázkové úvahy, aby se zjistilo, jestli záleží na autorovi?", "answers": [{"file": "chain-of-thought.pdf", "page": 6, "evidence": "two other co-authors of this paper"}]},
+    {"en": "Is using the Playbook required?", "cs": "Je používání příručky Playbook povinné?", "answers": [{"file": "nist-ai-rmf.pdf", "page": 26, "evidence": "the Playbook is voluntary"}]},
+    {"en": "Where can I send feedback on the Playbook?", "cs": "Kam můžu poslat připomínky k příručce Playbook?", "answers": [{"file": "nist-ai-rmf.pdf", "page": 3, "evidence": "AIframework@nist.gov"}]},
+    {"en": "What should an organization have ready for retiring an AI system?", "cs": "Co má mít organizace připravené pro vyřazení systému AI z provozu?", "answers": [{"file": "nist-ai-rmf.pdf", "page": 28, "evidence": "decommissioning and phasing out AI systems safely"}]}
+  ],
+  "unanswerable": {
+    "off_topic": [
+      {"en": "Who won the ice hockey world championship in 2024?", "cs": "Kdo vyhrál mistrovství světa v hokeji v roce 2024?"},
+      {"en": "How do I make potato soup?", "cs": "Jak se vaří bramboračka?"},
+      {"en": "How many calories are in a banana?", "cs": "Kolik kalorií má banán?"},
+      {"en": "When should I prune an apple tree?", "cs": "Kdy se má prořezávat jabloň?"},
+      {"en": "What is the distance between Brno and Ostrava?", "cs": "Jak daleko je z Brna do Ostravy?"},
+      {"en": "Which team does Tomáš Souček play for?", "cs": "Za který tým hraje Tomáš Souček?"}
+    ],
+    "near_topic": [
+      {"en": "What is the president's salary?", "cs": "Jaký plat má prezident?"},
+      {"en": "Who is the current chair of the Constitutional Court?", "cs": "Kdo je teď předsedou Ústavního soudu?"},
+      {"en": "What is the VAT rate on books in the Czech Republic?", "cs": "Jaká je v Česku sazba DPH na knihy?"},
+      {"en": "How many days of holiday does an employee get by law?", "cs": "Kolik dní dovolené má zaměstnanec ze zákona?"},
+      {"en": "How much is the fine for speeding in a town?", "cs": "Jak vysoká je pokuta za rychlou jízdu ve městě?"},
+      {"en": "How many people live in Prague?", "cs": "Kolik lidí žije v Praze?"},
+      {"en": "How much electricity did training Self-RAG use?", "cs": "Kolik elektřiny spotřebovalo trénování Self-RAG?"},
+      {"en": "Which hospitals use the AI RMF?", "cs": "Které nemocnice používají AI RMF?"}
+    ]
+  }
+}
