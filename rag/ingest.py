@@ -10,7 +10,7 @@ from pypdf.errors import PyPdfError
 
 from . import config
 from .pdf import Chunk, chunk_pdf, fingerprint
-from .store import add_chunks, embed, get_collection, index_change, index_lock, reset_collection, tidy_up
+from .store import add_chunks, embed, get_collection, index_change, index_lock, other_model, reset_collection, tidy_up
 
 
 def ingest(pdf_dir: Path = config.PDF_DIR, rebuild: bool = False) -> None:
@@ -37,6 +37,9 @@ def _ingest(pdf_dir: Path, rebuild: bool) -> None:
 
     # A rebuild doesn't even look at the index, so it also helps when the index is damaged.
     before = {} if rebuild else _indexed()
+    if before and (problem := other_model()):
+        print(f"  {problem.partition(' Run ')[0]} Every document is indexed again.")
+        before = {name: [] for name in before}  # keeps none, so that _change starts from an empty index
 
     # Read everything before touching the index: a PDF that can't be read must not
     # leave the user with an empty or half-built one.

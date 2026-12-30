@@ -12,9 +12,11 @@ Tools:
 `ask_documents` runs the full pipeline, including the LLM call and the citation check.
 """
 
+from contextlib import contextmanager
 from typing import TypedDict
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from rag import config
@@ -30,6 +32,15 @@ server = MCPServer(
     log_level="WARNING",
 )
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+
+
+@contextmanager
+def _errors_for_the_client():
+    """An empty index, or one of another model, is reported with SystemExit, which would end the server."""
+    try:
+        yield
+    except SystemExit as e:
+        raise ToolError(str(e)) from None
 
 
 class Excerpt(TypedDict):
@@ -89,7 +100,8 @@ def search_documents(query: str, k: int = config.TOP_K) -> list[Excerpt]:
     order means something. Go by the text."""
     from rag.store import search
 
-    return [_excerpt(h) for h in search(query, max(1, min(k, 20)))]
+    with _errors_for_the_client():
+        return [_excerpt(h) for h in search(query, max(1, min(k, 20)))]
 
 
 @server.tool(annotations=READ_ONLY)
@@ -102,7 +114,8 @@ def ask_documents(question: str, k: int = config.TOP_K, ask_anyway: bool = False
     can't be reached, `answer` is empty and `failed` says why: answer from the excerpts yourself."""
     from rag.answer import ask
 
-    result = ask(question, max(1, min(k, 20)), ask_anyway)
+    with _errors_for_the_client():
+        result = ask(question, max(1, min(k, 20)), ask_anyway)
     return GroundedAnswer(
         answer=result.text,
         citations=result.citations,
