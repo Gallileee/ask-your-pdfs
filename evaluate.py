@@ -16,6 +16,7 @@ a question the documents answer is the worse mistake; eval/robustness.json has q
 forms that provoke it.
 
     python evaluate.py --refusals       # the scores of the questions in the other files of eval/
+    python evaluate.py --languages      # questions and documents in English and Czech (eval/languages.json)
 
 Exits with status 1 if a score is below eval/thresholds.json, so it can guard changes in CI.
 """
@@ -35,6 +36,7 @@ QUESTIONS = Path(__file__).parent / "eval" / "questions.json"
 CALIBRATION = Path(__file__).parent / "eval" / "calibration.json"
 CONFIRMATION = Path(__file__).parent / "eval" / "confirmation.json"
 ROBUSTNESS = Path(__file__).parent / "eval" / "robustness.json"
+LANGUAGES = Path(__file__).parent / "eval" / "languages.json"
 NEW_DOCUMENT = Path(__file__).parent / "eval" / "documents" / "cycling-club.pdf"
 THRESHOLDS = Path(__file__).parent / "eval" / "thresholds.json"
 MODES = ("vector", "hybrid", "rerank")
@@ -113,8 +115,8 @@ def refusal_report(groups: dict[str, list[tuple[str, list]]]) -> str:
 
 
 @contextmanager
-def with_document(pdf: Path):
-    """Search a copy of the index to which `pdf` has been added, as if it had been uploaded."""
+def with_documents(*pdfs: Path):
+    """Search a copy of the index to which `pdfs` have been added, as if they had been uploaded."""
     from rag import library, store
 
     real = config.PDF_DIR, config.DB_DIR
@@ -123,7 +125,8 @@ def with_document(pdf: Path):
         try:
             config.PDF_DIR, config.DB_DIR = Path(folder) / "pdfs", Path(folder) / "db"
             store.forget()
-            library.add_pdf(pdf.name, pdf.read_bytes())
+            for pdf in pdfs:
+                library.add_pdf(pdf.name, pdf.read_bytes())
             yield
         finally:
             config.PDF_DIR, config.DB_DIR = real
@@ -136,7 +139,7 @@ def robustness(k: int) -> dict[str, list[tuple[str, list]]]:
     sets = {name: [q["question"] for q in group] for name, group in data["answerable"].items()}
     sets |= {f"no answer: {name}": group for name, group in data["unanswerable"].items()}
     found = {name: ask_all(group, k, "rerank") for name, group in sets.items() if "new_document" not in name}
-    with with_document(NEW_DOCUMENT):
+    with with_documents(NEW_DOCUMENT):
         found |= {name: ask_all(group, k, "rerank") for name, group in sets.items() if "new_document" in name}
     return found
 
@@ -156,6 +159,31 @@ def show_refusals(k: int) -> None:
             for score, question, back in sorted((best_score(hits), q, held_back([(q, hits)])) for q, hits in group):
                 print(f"  {score:7.2f}  {'held back' if back else '         '}  {question}")
         print(f"\n{refusal_report(groups)}")
+
+
+def language_report(k: int, modes: list[str]) -> dict[str, dict[str, float]]:
+    """Every question of languages.json in English and in Czech, about documents in both. Prints the results
+    and returns the scores of the last mode."""
+    data = json.loads(LANGUAGES.read_text(encoding="utf-8"))
+    names, czech = {"en": "English", "cs": "Czech"}, data["documents"]
+    scores: dict[str, dict[str, float]] = {}
+    lines = [f"| Search mode | Question | Document | hit@1 | hit@{k} | MRR | passage@{k} |", "| --- | --- | --- | --- | --- | --- | --- |"]
+    with with_documents(*(NEW_DOCUMENT.parent / name for name in czech)):
+        for mode in modes:
+            asked = {lang: ask_all([q[lang] for q in data["answerable"]], k, mode) for lang in names}
+            for document in ("cs", "en"):
+                for lang in names:
+                    group = [(hits, q["answers"]) for (_, hits), q in zip(asked[lang], data["answerable"])
+                             if (q["answers"][0]["file"] in czech) == (document == "cs")]
+                    n, s = len(group), score([page_rank(*g) for g in group], [passage_rank(*g) for g in group])
+                    scores[f"{lang}-{document}"] = s
+                    counts = [f"{round(s[name] * n)}/{n}" for name in ("hit@1", "hit@k", "passage@k")]
+                    lines.append(f"| `{mode}` | {names[lang]} | {names[document]} | {counts[0]} | {counts[1]} | {s['mrr']:.2f} | {counts[2]} |")
+        groups = {f"answerable, {names[lang]}": asked[lang] for lang in names}
+        for name, group in data["unanswerable"].items():
+            groups |= {f"no answer: {name}, {names[lang]}": ask_all([q[lang] for q in group], k, mode) for lang in names}
+    print("\n".join(lines) + f"\n\nHeld back without asking the LLM ({mode} search)\n\n{refusal_report(groups)}")
+    return scores
 
 
 def check_answers(data: dict, k: int) -> int:
@@ -199,6 +227,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--llm", action="store_true", help="also generate and check answers (uses the API key)")
     parser.add_argument("-k", type=int, default=config.TOP_K, help=f"excerpts to retrieve (default {config.TOP_K})")
     parser.add_argument("--refusals", action="store_true", help="show which of the other questions are held back, and exit")
+    parser.add_argument("--languages", action="store_true", help="measure questions and documents in English and Czech, and exit")
     parser.add_argument("--markdown", type=Path, help="append the result tables to this file")
     args = parser.parse_args(argv)
     if args.k < 1:
@@ -207,6 +236,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.refusals:
         show_refusals(args.k)
         return 0
+
+    if args.languages:
+        scores = language_report(args.k, [args.mode] if args.mode else list(MODES))
+        thresholds = json.loads(THRESHOLDS.read_text(encoding="utf-8"))
+        minimums = thresholds["languages"].get(config.MODELS)
+        if minimums is None or args.k != thresholds["k"] or args.mode not in (None, "rerank"):
+            print("\nNot compared with thresholds: they are for the multilingual models, rerank search and the top 5.")
+            return 0
+        failures = [f"{pair}: {problem}" for pair, low in minimums.items() for problem in below(scores[pair], low)]
+        print("\nLanguage gate FAILED:\n" + "\n".join(f"- {f}" for f in failures) if failures else "\nLanguage gate passed.")
+        return 1 if failures else 0
 
     from rag.store import search
 

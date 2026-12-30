@@ -3,7 +3,7 @@
 __pycache__/
 *.pyc
 # The vector store is rebuilt with `python ingest.py`
-chroma_db/
+chroma_db*/
 .claude/
 # Uploaded documents land here; only the samples belong to the repo
 pdfs/*

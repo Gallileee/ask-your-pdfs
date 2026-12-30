@@ -32,7 +32,7 @@ class Chunk:
 def fingerprint(data: bytes) -> str:
     """Stands for everything a document's chunks and embeddings depend on: the file, the settings and the
     code in this module. While it is the same, ingest.py doesn't have to index the document again."""
-    settings = [config.EMBED_MODEL, config.EMBED_REVISION, config.CHUNK_SIZE, config.CHUNK_OVERLAP, pypdf_version]
+    settings = [config.EMBED_MODEL, config.EMBED_REVISION, config.PASSAGE_PREFIX, config.CHUNK_SIZE, config.CHUNK_OVERLAP, pypdf_version]
     code = Path(__file__).read_bytes().replace(b"\r\n", b"\n")
     return hashlib.sha256(json.dumps(settings).encode() + hashlib.sha256(code).digest() + data).hexdigest()
 

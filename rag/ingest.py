@@ -64,7 +64,7 @@ def _ingest(pdf_dir: Path, rebuild: bool) -> None:
         raise SystemExit(f"Nothing to index: none of the PDFs in {pdf_dir} has readable text. {rest} was changed in the index.")
 
     # The slow part, and the one that can fail (a model to download), also comes first.
-    vectors = [embed([c.text for c in chunks]) for _, chunks in readable]
+    vectors = [embed([config.PASSAGE_PREFIX + c.text for c in chunks]) for _, chunks in readable]
 
     gone = before.keys() - kept.keys()  # removed from the folder, or about to be added again
     if gone or readable or rebuild:

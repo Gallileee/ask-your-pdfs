@@ -85,7 +85,8 @@ def search_documents(query: str, k: int = config.TOP_K) -> list[Excerpt]:
     re-ranked). Each excerpt has a citation like [file.pdf, p. 3] to quote in answers.
     `relevance` is the re-ranker's score, about -11 to 11. For a question in English,
     a best score below about -2 is a hint that the documents may not cover the topic, and below -9
-    a strong one; typos lower it too. For other languages it means nothing. Go by the text."""
+    a strong one; typos lower it too. For other languages, and with multilingual models, only the
+    order means something. Go by the text."""
     from rag.store import search
 
     return [_excerpt(h) for h in search(query, max(1, min(k, 20)))]

@@ -236,6 +236,7 @@ Run `python ingest.py` first. The server notices when documents are added, remov
 python evaluate.py                 # compare all search modes, exit 1 if one is below the thresholds
 python evaluate.py --mode vector   # one search mode
 python evaluate.py --refusals      # which of the other questions are held back without asking the LLM
+python evaluate.py --languages     # questions and documents in English and Czech
 python evaluate.py --llm           # also generate answers and check them (uses your API key)
 ```
 
@@ -268,6 +269,28 @@ A multilingual embedding model of the same vector size, `intfloat/multilingual-e
 | `rerank` (default) | 52/58 | 52/58 | 9/20 | 11/20 |
 
 It does find Czech questions better, but in the default mode only two more of twenty: the English keyword search and reranker push the right pages out again. English doesn't change there (MRR 0.81 with both). That isn't worth a new model for everyone, whose similarity limit would also have to be chosen again. The gain is in leaving out the steps that can't read the question.
+
+### Documents and questions in Czech
+
+`MODELS=multilingual` in `.env`, followed by `python ingest.py`, replaces both models: `intfloat/multilingual-e5-small` for the embeddings and `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` as the reranker (940 MB to download). The index gets a folder of its own, `chroma_db_multilingual/`, so you can switch back.
+
+[`eval/languages.json`](eval/languages.json) has 36 questions, each in English and in Czech: 24 about two Czech documents (the Constitution and the Charter of Fundamental Rights), 12 about the English samples, all six in one index. They were committed before the first search was run on them. Default mode, right page in the top 5:
+
+| Question | Document | Default models | MRR | Multilingual | MRR |
+| --- | --- | --- | --- | --- | --- |
+| Czech | Czech | 11/24 | 0.31 | **23/24** | 0.82 |
+| English | Czech | 2/24 | 0.08 | **11 to 14/24** | 0.44 to 0.56 |
+| Czech | English | 0/12 | 0.00 | **7 to 8/12** | 0.49 to 0.58 |
+| English | English | 9/12 | 0.65 | 9/12 | 0.71 |
+| The 58 English questions above | English | 52/58 | 0.81 | 53/58 | 0.80 |
+
+- **For Czech questions about Czech documents it works.** Across the two languages it finds only a little more than half of the pages. For English questions about Czech documents the embeddings are the weak step: the right page is among their first 20 candidates for 12 of 24.
+- **The ranges are four runs of the same measurement.** Chroma searches approximately, and which candidates it misses changes when the documents are added again. The default models were measured once.
+- **It costs time and memory.** A question takes 1.13 s instead of 0.27 s, and the evaluation needs up to 2.5 GB of memory instead of 0.9 GB (Core i7-14700K, limited to 8 threads). That is why it isn't the default.
+- **It can't tell that a question has no answer.** The new reranker's scores for good and for useless excerpts overlap. A limit chosen on the older question files like the one below would have held back 1 of the 28 questions without an answer, and 1 of the 72 with one. So there is no limit, and every question goes to the LLM.
+- **Keeping Czech letters in the keyword search was tried and not adopted.** Today `příliš` is split into `p` and `li`. Keeping it whole changed the results by up to three questions, in both directions, which is no more than they vary anyway.
+
+`python evaluate.py --languages` measures this and, with the multilingual models, fails below `eval/thresholds.json`. CI doesn't run it.
 
 ### Questions without an answer in the PDFs
 
@@ -340,7 +363,8 @@ mcp_server.py      MCP server:        python mcp_server.py (started by the AI cl
 evaluate.py        quality check:     python evaluate.py [--mode vector|hybrid|rerank] [--llm]
 eval/questions.json  evaluation questions with expected pages and quotes
 eval/calibration.json, confirmation.json, robustness.json  questions for the refusal limit
-eval/documents/    the document that robustness.json asks about
+eval/languages.json  questions in English and Czech, about documents in both
+eval/documents/    the documents that robustness.json and languages.json ask about
 eval/thresholds.json minimum scores for CI
 tests/             unit tests + an MCP client test:   pytest
 rag/config.py      settings (paths, models, chunk size, top-k, search mode, refusal limits)
@@ -367,11 +391,12 @@ All are freely redistributable:
 | `chain-of-thought.pdf` | Wei et al., *Chain-of-Thought Prompting Elicits Reasoning in Large Language Models*, 2022 ([arXiv:2201.11903](https://arxiv.org/abs/2201.11903)) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `nist-ai-rmf.pdf` | NIST, *Artificial Intelligence Risk Management Framework (AI RMF 1.0)*, NIST AI 100-1, 2023 ([doi:10.6028/NIST.AI.100-1](https://doi.org/10.6028/NIST.AI.100-1)) | U.S. government work, public domain |
 
+The Czech documents in `eval/documents/`, `ustava.pdf` and `listina.pdf`, come from the [Constitutional Court](https://www.usoud.cz/pravni-uprava). Czech laws are official works without copyright.
+
 ## Limitations
 
 - Scanned PDFs (images without a text layer) are skipped; they would need OCR. Empty, damaged and password-protected files are skipped too, with a message.
-- Questions work best in English; the embedding model and the keyword search are made for it.
-- Ask in the language of the document. In a test with a Czech PDF next to the four English ones, none of 12 English questions about it had one of its excerpts among the five.
+- The default models are made for English. For other languages there are [multilingual ones](#documents-and-questions-in-czech), measured only in Czech. Ask in the language of the document: across languages almost half of the pages are missed even with them.
 - Tables and figures come out of pypdf as flat text, so numbers inside charts are retrieved less reliably.
 - On a phone the page behind a citation is small; the picture has a full-screen button.
 - The limits for refusing a question belong to the default models and were measured on the four sample PDFs. With other models or very different documents, check the scores with `--show-context` and adjust `MIN_RERANK_SCORE` and `MIN_SIMILARITY`.
@@ -381,4 +406,4 @@ All are freely redistributable:
 
 ## Next steps
 
-- A multilingual reranker together with a multilingual embedding model, so that questions in other languages gain from both, and can be refused by the reranker's score too.
+- Run the multilingual models on `rag/bert.py` too, and use the time saved for more candidates, which English questions about Czech documents need.
